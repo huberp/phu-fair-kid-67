@@ -86,11 +86,13 @@ double findLevel(double low, double high, double target, Measure measure)
 
 } // namespace
 
+// tests: REQ-AUDIOPATH-2, D-FAIRKID-1
 TEST_CASE("AudioAmplifierGainTest: 7 dB without input attenuation", "[forward-path]")
 {
     REQUIRE_THAT(fundamentalDbm(capture(-20.0)) + 20.0, WithinAbs(7.0, 0.1));
 }
 
+// tests: REQ-AUDIOPATH-1, D-FAIRKID-1
 TEST_CASE("AudioUnityTransferTest: unity trim holds across program levels", "[forward-path]")
 {
     for (int level = -10; level <= 18; level += 2) {
@@ -99,6 +101,7 @@ TEST_CASE("AudioUnityTransferTest: unity trim holds across program levels", "[fo
     }
 }
 
+// tests: REQ-AUDIOPATH-3, D-FAIRKID-1
 TEST_CASE("AudioFrequencyResponseTest: flat response from 40 Hz to 15 kHz", "[forward-path]")
 {
     const auto reference = fundamentalDbm(capture(-20.0, 1000, 0.0, -7.0));
@@ -109,6 +112,7 @@ TEST_CASE("AudioFrequencyResponseTest: flat response from 40 Hz to 15 kHz", "[fo
     }
 }
 
+// tests: REQ-AUDIOPATH-4, D-FAIRKID-1
 TEST_CASE("AudioUncompressedDistortionTest: less than 1% at +18 dBm", "[forward-path]")
 {
     const auto inputDbm = findLevel(9.0, 13.0, 18.0, [](double input) {
@@ -120,6 +124,7 @@ TEST_CASE("AudioUncompressedDistortionTest: less than 1% at +18 dBm", "[forward-
     REQUIRE(thdPlusNoisePercent(output) < 1.0);
 }
 
+// tests: REQ-AUDIOPATH-5, D-FAIRKID-1
 TEST_CASE("AudioLimitedDistortionTest: less than 1% at +12 dBm and 10 dB GR", "[forward-path]")
 {
     const auto inputDbm = findLevel(13.0, 17.0, 22.0, [](double input) {
@@ -136,6 +141,7 @@ TEST_CASE("AudioLimitedDistortionTest: less than 1% at +12 dBm and 10 dB GR", "[
     REQUIRE(thdPlusNoisePercent(limited) < 1.0);
 }
 
+// tests: D-FAIRKID-1
 TEST_CASE("AudioHeadroomTest: can produce +27 dBm without limiting", "[forward-path]")
 {
     const auto inputDbm = findLevel(18.0, 22.0, 27.0, [](double input) {
@@ -146,6 +152,7 @@ TEST_CASE("AudioHeadroomTest: can produce +27 dBm without limiting", "[forward-p
     REQUIRE_THAT(fundamentalDbm(output), WithinAbs(27.0, 0.02));
 }
 
+// tests: REQ-AUDIOPATH-6, REQ-AUDIOPATH-7, D-FAIRKID-2
 TEST_CASE("BalanceFeedthroughNullTest: only mismatched arms pass common-mode CV", "[forward-path]")
 {
     const auto peak = [](double balance) {

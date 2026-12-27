@@ -11,6 +11,8 @@ namespace Models {
 
 /// One channel of the T101 -> 6386 -> T102 reference path. No detector or
 /// timing network; a caller supplies the common-mode CV at the grid tap.
+// implements: REQ-AUDIOPATH-1, REQ-AUDIOPATH-2, REQ-AUDIOPATH-3, REQ-AUDIOPATH-4, REQ-AUDIOPATH-5, D-FAIRKID-1
+// implements: REQ-AUDIOPATH-6, REQ-AUDIOPATH-7, D-FAIRKID-2
 class FairchildForwardPath {
 public:
     // Input trim is attenuation (dB <= 0). Balance is in [-1, 1].
