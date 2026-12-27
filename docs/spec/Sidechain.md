@@ -34,7 +34,11 @@ At input levels at least 10 dB below the measured `DcThreshold` point, steady-st
 
 #### REQ-SIDECHAIN-6: Feedback-loop overshoot
 
-At 48 kHz and 2× oversampling, peak overshoot after a +10 dB step MUST remain within 1 dB of steady-state output. Verify with [REQ-SIDECHAIN-6](../test-matrix.md#sidechain).
+At 48 kHz and 2× oversampling, peak overshoot after a phase-continuous +10 dB
+1 kHz step from 10 dB below to the measured AcThreshold point MUST remain
+within 1 dB of steady-state output. Sweep 32 equally spaced step phases, and
+compare the first 50 ms peak with the phase-matched peak in the final 10 ms.
+Verify with [REQ-SIDECHAIN-6](../test-matrix.md#sidechain).
 
 #### REQ-SIDECHAIN-7: Compression ratio range
 

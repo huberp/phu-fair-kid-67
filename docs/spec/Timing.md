@@ -14,7 +14,11 @@ This specification defines timing-position behavior and its verification method.
 
 #### REQ-TIMING-1: Attack response
 
-After a 1 kHz step 10 dB above threshold, measured `AttackTime` MUST remain within ±10% of the position's table value. Verify with [REQ-TIMING-1](../test-matrix.md#timing).
+After a 1 kHz input step from 10 dB below to the measured AcThreshold point
+(10 dB gain reduction), measured `AttackTime` MUST remain within ±10% of the
+position's table value. Measure attack from the initial gain reduction (GR) to
+63.2% of the settled GR increase. Verify with
+[REQ-TIMING-1](../test-matrix.md#timing).
 
 #### REQ-TIMING-2: Fixed release response
 
@@ -41,4 +45,25 @@ Draft. The ±10% tolerance is provisional. Position 5 and 6 release branch selec
 
 ## S-TIMING-2: Timing test workload
 
-The timing tests use a 1 kHz signal. `AttackTime` is measured after a 10 dB step above the limiting point. `ReleaseTime` starts at 10 dB GR and ends at 3.7 dB GR. Automatic positions use individual-peak, repeated-peak, and sustained-level sequences.
+For offline attack tests, use Curve 3 (factory) at 96 kHz internal rate,
+representing 48 kHz at 2x. Find the steady-state AcThreshold input that
+produces 10 dB GR. Precondition at a 1 kHz tone 10 dB below that input for
+100 ms, then step up exactly 10 dB without changing tone phase. Repeat with 32
+equally spaced phases over one tone period.
+
+At each sample after the step, estimate the fundamental amplitude by
+phase-synchronous projection across the 32 runs. Compute GR against the
+phase-synchronous dry-path fundamental at the same sample. Attack time is the
+linearly interpolated first crossing of 63.2% of the difference between
+measured initial GR and settled 10 dB GR. Validate this estimator against a
+known exponential GR envelope before using it on the compressor. Confirm the
+phase-swept pre-step and final-10-ms GR measurements agree with independently
+settled measurements within 0.25 dB; reject the attack result if either check
+fails.
+
+For the overshoot test, use the same stimulus and phases. For each phase,
+compare the largest absolute output sample in the first 50 ms after the step
+with the largest absolute sample in the final 10 ms. Report the greatest
+phase-matched ratio. ReleaseTime starts at 10 dB GR and ends at 3.7 dB GR.
+Automatic positions use individual-peak, repeated-peak, and sustained-level
+sequences.

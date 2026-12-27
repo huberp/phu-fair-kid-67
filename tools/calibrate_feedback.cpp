@@ -1,11 +1,14 @@
 #include "DSP/Models/Fairchild/FeedbackCalibration.h"
+#include "PhaseSweep.h"
 #include "ToneSpectrum.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <iomanip>
 #include <iostream>
+#include <limits>
 #include <locale>
 #include <numbers>
 #include <optional>
@@ -19,6 +22,7 @@ namespace {
 constexpr int rate = 96000;
 constexpr int period = rate / 1000;
 constexpr double dbmAtFullScale = 19.2;
+constexpr std::size_t phaseCount = 32;
 constexpr auto p1 = Models::Sidechain::TimingPosition::P1;
 
 double peakAt(double dbm)
@@ -164,68 +168,127 @@ void measureLimitedDistortion()
 void measureDynamics()
 {
     const auto factory = Models::feedbackPresets[2];
-    const auto dcPoint = findLevel(-10.0, 25.0, 3.0, [=](double x) { return gainReduction(x, factory); });
     const auto acPoint = findLevel(-10.0, 25.0, 10.0, [=](double x) { return gainReduction(x, factory); });
-    const double stepInput = dcPoint + 10.0;
-    const double probeInput = dcPoint - 20.0;
+    const double startInput = acPoint - 10.0;
+    const double stepInput = acPoint;
+    const double initialGr = gainReduction(startInput, factory);
+    const double finalGr = gainReduction(stepInput, factory);
+    constexpr int preconditionSamples = rate / 10;
+    constexpr int captureSamples = rate / 20;
+    constexpr int steadySamples = rate / 100;
     const double releaseRatio = std::pow(10.0, -3.7 / 20.0);
     std::array<double, period> sine{}, cosine{};
+    std::array<double, phaseCount> phaseOffsets{};
     for (int i = 0; i < period; ++i) {
         sine[i] = std::sin(2.0 * std::numbers::pi * i / period);
         cosine[i] = std::cos(2.0 * std::numbers::pi * i / period);
     }
+    for (std::size_t i = 0; i < phaseCount; ++i)
+        phaseOffsets[i] = 2.0 * std::numbers::pi * i / phaseCount;
 
-    std::cout << "position,attack_ms,overshoot_db,release_start_gr_db,release_ms\n";
+    std::cout << "position,start_dbm,end_dbm,initial_gr_db,final_gr_db,attack_ms,"
+                 "peak_overshoot_db,worst_phase_deg,release_start_gr_db,release_ms\n";
     for (int i = 0; i < 4; ++i) {
         const auto position = static_cast<Models::Sidechain::TimingPosition>(i);
-        auto path = prepareFeedback(factory, position);
-        Models::FairchildForwardPath dry;
-        if (!dry.prepare(rate, -7.0))
-            throw std::runtime_error("could not prepare dynamics reference");
-        const auto steadyLevel = measure(stepInput, 2 * rate, [&](float x) { return path.processSample(x); });
-        const auto attackRatio = std::pow(10.0, -0.63 * (forwardLevel(stepInput) - steadyLevel) / 20.0);
-        const auto probePeak = peakAt(probeInput);
-        const auto stepInputPeak = peakAt(stepInput);
-        path = prepareFeedback(factory, position);
-        int attackSamples = 0;
-        for (int n = 0; n < rate + rate / 40; ++n) {
-            const double level = n < rate ? probeInput : stepInput;
-            const auto peak = n < rate ? probePeak : stepInputPeak;
-            const auto x = static_cast<float>(peak * sine[n % period]);
-            const auto wetOut = sampleOrThrow(path.processSample(x), level);
-            const auto dryOut = sampleOrThrow(dry.processSample(x, 0.0), level);
-            if (n >= rate && std::abs(dryOut) > 0.35 * stepInputPeak &&
-                std::abs(wetOut) <= attackRatio * std::abs(dryOut)) {
-                attackSamples = n - rate + 1;
-                break;
+        std::vector<std::vector<double>> wet(phaseCount, std::vector<double>(captureSamples));
+        std::vector<std::vector<double>> dry(phaseCount, std::vector<double>(captureSamples));
+        std::vector<std::vector<double>> initialWet(phaseCount, std::vector<double>(period));
+        std::vector<std::vector<double>> initialDry(phaseCount, std::vector<double>(period));
+        double peakOvershootDb = -std::numeric_limits<double>::infinity();
+        double worstPhase = 0.0;
+        for (std::size_t p = 0; p < phaseCount; ++p) {
+            auto path = prepareFeedback(factory, position);
+            Models::FairchildForwardPath dryPath;
+            if (!dryPath.prepare(rate, -7.0))
+                throw std::runtime_error("could not prepare dynamics reference");
+            for (int n = 0; n < preconditionSamples; ++n) {
+                const double angle = phaseOffsets[p] + 2.0 * std::numbers::pi * n / period;
+                const auto x = static_cast<float>(peakAt(startInput) * std::sin(angle));
+                const auto wetOut = sampleOrThrow(path.processSample(x), startInput);
+                const auto dryOut = sampleOrThrow(dryPath.processSample(x, 0.0), startInput);
+                if (n >= preconditionSamples - period) {
+                    const int at = n - (preconditionSamples - period);
+                    initialWet[p][at] = wetOut;
+                    initialDry[p][at] = dryOut;
+                }
+            }
+
+            double stepPeak = 0.0;
+            double steadyPeak = 0.0;
+            for (int n = 0; n < captureSamples; ++n) {
+                const double angle = phaseOffsets[p] + 2.0 * std::numbers::pi * n / period;
+                const auto x = static_cast<float>(peakAt(stepInput) * std::sin(angle));
+                wet[p][n] = sampleOrThrow(path.processSample(x), stepInput);
+                dry[p][n] = sampleOrThrow(dryPath.processSample(x, 0.0), stepInput);
+                stepPeak = std::max(stepPeak, std::abs(wet[p][n]));
+                if (n >= captureSamples - steadySamples)
+                    steadyPeak = std::max(steadyPeak, std::abs(wet[p][n]));
+            }
+            if (stepPeak <= 0.0 || steadyPeak <= 0.0)
+                throw std::runtime_error("invalid output peak during phase sweep");
+            const double phaseOvershoot = 20.0 * std::log10(stepPeak / steadyPeak);
+            if (phaseOvershoot > peakOvershootDb) {
+                peakOvershootDb = phaseOvershoot;
+                worstPhase = 360.0 * p / phaseCount;
             }
         }
 
-        double stepPeak = 0.0, steadyPeak = 0.0;
-        path = prepareFeedback(factory, position);
-        const auto thresholdPeak = peakAt(dcPoint);
-        for (int n = 0; n < 4 * rate; ++n) {
-            const double level = n < 2 * rate ? dcPoint : stepInput;
-            const auto peak = n < 2 * rate ? thresholdPeak : stepInputPeak;
-            const auto wetOut = sampleOrThrow(path.processSample(static_cast<float>(peak * sine[n % period])), level);
-            if (n >= 2 * rate)
-                stepPeak = std::max(stepPeak, std::abs(wetOut));
-            if (n >= 4 * rate - rate / 20)
-                steadyPeak = std::max(steadyPeak, std::abs(wetOut));
+        std::array<double, phaseCount> wetSamples{}, drySamples{};
+        double measuredInitialGr = 0.0;
+        for (int n = 0; n < period; ++n) {
+            for (std::size_t p = 0; p < phaseCount; ++p) {
+                wetSamples[p] = initialWet[p][n];
+                drySamples[p] = initialDry[p][n];
+            }
+            const double phaseAdvance = 2.0 * std::numbers::pi * n / period;
+            const auto wetFundamental = Measurements::phaseSynchronousFundamental(
+                wetSamples, phaseOffsets, phaseAdvance);
+            const auto dryFundamental = Measurements::phaseSynchronousFundamental(
+                drySamples, phaseOffsets, phaseAdvance);
+            if (!wetFundamental || !dryFundamental || *wetFundamental <= 0.0 || *dryFundamental <= 0.0)
+                throw std::runtime_error("could not measure pre-step gain reduction");
+            measuredInitialGr += 20.0 * std::log10(*dryFundamental / *wetFundamental) / period;
         }
+        if (std::abs(measuredInitialGr - initialGr) > 0.25)
+            throw std::runtime_error("pre-step phase sweep did not reach the measured initial GR");
 
-        path = prepareFeedback(factory, position);
-        if (!dry.prepare(rate, -7.0))
+        std::vector<double> gr(captureSamples);
+        for (int n = 0; n < captureSamples; ++n) {
+            for (std::size_t p = 0; p < phaseCount; ++p) {
+                wetSamples[p] = wet[p][n];
+                drySamples[p] = dry[p][n];
+            }
+            const double phaseAdvance = 2.0 * std::numbers::pi * n / period;
+            const auto wetFundamental = Measurements::phaseSynchronousFundamental(
+                wetSamples, phaseOffsets, phaseAdvance);
+            const auto dryFundamental = Measurements::phaseSynchronousFundamental(
+                drySamples, phaseOffsets, phaseAdvance);
+            if (!wetFundamental || !dryFundamental || *wetFundamental <= 0.0 || *dryFundamental <= 0.0)
+                throw std::runtime_error("could not estimate phase-swept fundamental");
+            gr[n] = 20.0 * std::log10(*dryFundamental / *wetFundamental);
+        }
+        double measuredFinalGr = 0.0;
+        for (int n = captureSamples - steadySamples; n < captureSamples; ++n)
+            measuredFinalGr += gr[n] / steadySamples;
+        if (std::abs(measuredFinalGr - finalGr) > 0.25)
+            throw std::runtime_error("post-step phase sweep did not reach the measured final GR");
+        const auto attackSeconds = Measurements::firstCrossingTime(
+            gr, measuredInitialGr, measuredFinalGr, 1.0 - std::exp(-1.0), rate);
+
+        const double probeInput = acPoint - 20.0;
+        auto path = prepareFeedback(factory, position);
+        Models::FairchildForwardPath dryPath;
+        if (!dryPath.prepare(rate, -7.0))
             throw std::runtime_error("could not reset dynamics reference");
-        const auto startGr = measure(acPoint, 2 * rate, [&](float x) { return dry.processSample(x, 0.0); }) -
+        const auto startGr = measure(acPoint, 2 * rate, [&](float x) { return dryPath.processSample(x, 0.0); }) -
                              measure(acPoint, 2 * rate, [&](float x) { return path.processSample(x); });
         int releaseMs = 0;
         for (int ms = 1; ms <= 10000; ++ms) {
             double wr = 0.0, wi = 0.0, dr = 0.0, di = 0.0;
             for (int n = 0; n < period; ++n) {
-                const auto x = static_cast<float>(probePeak * sine[n]);
+                const auto x = static_cast<float>(peakAt(probeInput) * sine[n]);
                 const auto y = sampleOrThrow(path.processSample(x), probeInput);
-                const auto ref = sampleOrThrow(dry.processSample(x, 0.0), probeInput);
+                const auto ref = sampleOrThrow(dryPath.processSample(x, 0.0), probeInput);
                 wr += y * cosine[n];
                 wi += y * sine[n];
                 dr += ref * cosine[n];
@@ -236,12 +299,13 @@ void measureDynamics()
                 break;
             }
         }
-        std::cout << i + 1 << ',';
-        if (attackSamples > 0)
-            std::cout << 1000.0 * attackSamples / rate;
+        std::cout << i + 1 << ',' << startInput << ',' << stepInput << ','
+                  << measuredInitialGr << ',' << measuredFinalGr << ',';
+        if (attackSeconds)
+            std::cout << 1000.0 * *attackSeconds;
         else
             std::cout << "NA";
-        std::cout << ',' << 20.0 * std::log10(stepPeak / steadyPeak) << ',' << startGr << ',';
+        std::cout << ',' << peakOvershootDb << ',' << worstPhase << ',' << startGr << ',';
         if (releaseMs > 0)
             std::cout << releaseMs;
         else

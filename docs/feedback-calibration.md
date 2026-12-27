@@ -17,9 +17,10 @@ decay to gain reduction (GR).
 
 ```bash
 cmake -S . -B build -DBUILD_PLUGIN=OFF -DBUILD_TESTING=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build --target phu_forward_audio_path_tests phu_feedback_path_tests phu_calibrate_feedback
+cmake --build build --target phu_forward_audio_path_tests phu_feedback_path_tests phu_feedback_measurement_tests phu_calibrate_feedback
 ./build/tests/phu_forward_audio_path_tests '[forward-path]'
 ./build/tests/phu_feedback_path_tests '[feedback]'
+./build/tests/phu_feedback_measurement_tests '[feedback-measurement]'
 python3 calibration/scripts/calibrate_feedback.py check
 python3 calibration/scripts/calibrate_feedback.py verify --tool build/tools/phu_calibrate_feedback
 ./build/tools/phu_calibrate_feedback operating-points
@@ -61,13 +62,25 @@ GR compares the feedback output with zero-CV output at the same input.
 The distortion probe sets the input for +22 dBm output at zero CV, then
 finds the DC position that produces +12 dBm with feedback enabled. THD+N
 includes 20 Hz–20 kHz spectral energy other than the 1 kHz fundamental.
-The dynamics workload uses Curve 3 (factory). Overshoot compares the maximum
-sample peak after a phase-continuous +10 dB input step from the 3 dB GR point
-with the settled waveform peak. Attack starts below the knee and steps to the
-same final input. Its reported time estimates the 63% GR crossing from
-instantaneous wet/dry amplitude ratios away from zero crossings. Release
-steps from approximately 10 dB GR to a below-knee tone and finds the first
-1 ms fundamental measurement at or below 3.7 dB GR.
+The dynamics workload uses Curve 3 (factory). It finds the input that produces
+10 dB GR, preconditions at a 1 kHz tone 10 dB below that input for 100 ms, and
+steps up exactly 10 dB without changing phase. It repeats the measurement at
+32 evenly spaced starting phases. The attack estimate uses the
+phase-synchronous fundamental across runs at each sample, measures GR against
+the matching dry-path fundamental, and linearly interpolates the first
+crossing of 63.2% of the measured GR increase. A synthetic exponential GR
+envelope checks the estimator to within half a sample, including a third
+harmonic in the test waveform. Initial and final phase-sweep GR are checked
+against settled measurements within 0.25 dB; otherwise the probe rejects the
+result.
+
+Overshoot is measured separately from attack: for each phase, compare the
+largest absolute output sample during the first 50 ms after the step with the
+largest sample in the final 10 ms. Report the worst phase-matched ratio and
+phase. This directly measures the audio output peak rather than inferring
+overshoot from the envelope estimate. Release steps from approximately 10 dB
+GR to a below-knee tone and finds the first 1 ms fundamental measurement at or
+below 3.7 dB GR.
 
 ## Steady-state behavior
 
@@ -101,17 +114,20 @@ Closed-loop THD+N is **0.85%** at +12.00 dBm output with 10.00 dB GR
 
 ## Dynamics
 
-| Position | Attack estimate | Nominal attack | Overshoot | Release, 10 → 3.7 dB GR | Nominal release |
-|---|---:|---:|---:|---:|---:|
-| 1 | 0.146 ms | 0.2 ms | 1.82 dB | 301 ms | 300 ms |
-| 2 | 0.146 ms | 0.2 ms | 1.84 dB | 802 ms | 800 ms |
-| 3 | 0.208 ms | 0.4 ms | 2.97 dB | 2,005 ms | 2,000 ms |
-| 4 | 0.208 ms | 0.4 ms | 2.99 dB | 5,016 ms | 5,000 ms |
+The step is +4.919 to +14.919 dBm (exactly +10 dB). Settled initial GR varies
+from 1.647 to 1.654 dB and final GR from 9.999 to 10.006 dB across timing
+positions.
 
-Measured fixed release is within ±10% at the factory setting. Attack does
-not demonstrate ±10% conformance, and all positions exceed the 1 dB
-overshoot limit even with the faster-than-target attack estimates. The
-one-sample solver remains unchanged per
+| Position | Initial GR | Final GR | Attack estimate | Nominal attack | Worst-phase overshoot | Worst phase | Release, 10 → 3.7 dB GR | Nominal release |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1.647 dB | 9.999 dB | 0.072 ms | 0.2 ms | 7.55 dB | 78.75° | 301 ms | 300 ms |
+| 2 | 1.651 dB | 10.003 dB | 0.072 ms | 0.2 ms | 7.55 dB | 78.75° | 802 ms | 800 ms |
+| 3 | 1.651 dB | 10.002 dB | 0.140 ms | 0.4 ms | 8.27 dB | 78.75° | 2,005 ms | 2,000 ms |
+| 4 | 1.654 dB | 10.006 dB | 0.140 ms | 0.4 ms | 8.26 dB | 78.75° | 5,015 ms | 5,000 ms |
+
+The estimator passes its synthetic sub-cycle validation, but attack remains
+outside ±10% of its nominal value. Every timing position exceeds the 1 dB
+overshoot limit by a wide margin under this defined phase sweep. The one-sample solver remains unchanged per
 [D-FAIRKID-4](design/Sidechain.md#d-fairkid-4-one-sample-feedback-delay).
 Separate detector and envelope behavior from the effect of the sample delay
 before deciding whether a more expensive solver is warranted. Resolve the

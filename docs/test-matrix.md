@@ -24,14 +24,14 @@ This matrix maps specification requirements to verification procedures. The list
 | `REQ-SIDECHAIN-3` in [Sidechain.md](spec/Sidechain.md) | `AcThresholdPointTest` | Offline knob response; plugin mapping pending |
 | `REQ-SIDECHAIN-4` in [Sidechain.md](spec/Sidechain.md) | `DcThresholdPointTest` | Offline knob response; no R117 equivalence claim |
 | `REQ-SIDECHAIN-5` in [Sidechain.md](spec/Sidechain.md) | `BelowThresholdGainTest`: compare output with and without limiting 10 dB below the 3 dB GR point. | Passes for four offline limiting presets |
-| `REQ-SIDECHAIN-6` in [Sidechain.md](spec/Sidechain.md) | `FeedbackOvershootTest`: [offline `dynamics` probe](feedback-calibration.md#dynamics) | Fails offline; host path not tested |
+| `REQ-SIDECHAIN-6` in [Sidechain.md](spec/Sidechain.md) | `FeedbackOvershootTest`: 32-phase offline `dynamics` probe; phase-matched maximum sample vs steady-state peak | Fails offline (7.55–8.27 dB); host path not tested |
 | `REQ-SIDECHAIN-7` in [Sidechain.md](spec/Sidechain.md) | `CompressionRatioRangeTest`: [offline `operating-points` probe](feedback-calibration.md#steady-state-behavior) measures the +20 to +25 dBm input slope | Range unverified; Curve 5 is non-monotonic in the measured interval |
 
 ## Timing
 
 | Requirement | Verification procedure | Status |
 |---|---|---|
-| `REQ-TIMING-1` in [Timing.md](spec/Timing.md) | `AttackTimeConformanceTest`: [offline `dynamics` probe](feedback-calibration.md#dynamics) estimates the GR crossing | Estimates outside tolerance |
+| `REQ-TIMING-1` in [Timing.md](spec/Timing.md) | `AttackTimeConformanceTest`: phase-synchronous GR from 32 phases; synthetic exponential-envelope validation in `phu_feedback_measurement_tests` | Estimator validated; model estimates outside tolerance |
 | `REQ-TIMING-2` in [Timing.md](spec/Timing.md) | `FixedReleaseConformanceTest`: [offline `dynamics` probe](feedback-calibration.md#dynamics) measures from 10 to 3.7 dB GR | Positions 1–4 pass at the offline factory setting |
 | `REQ-TIMING-3` in [Timing.md](spec/Timing.md) | `AutoReleaseProfileTest` | Planned |
 

@@ -71,6 +71,7 @@ add_phu_test(phu_transformer_second_order TransformerSecondOrderTests.cpp)
 add_phu_test(phu_fairchild670core Fairchild670CoreTests.cpp)
 add_phu_test(phu_forward_audio_path FairchildForwardPathTests.cpp)
 add_phu_test(phu_feedback_path FairchildFeedbackPathTests.cpp)
+add_phu_test(phu_feedback_measurement FeedbackMeasurementTests.cpp)
 
 # ---- Transformer Tests ----
 add_phu_test(phu_transformer_linear TransformerLinearTests.cpp)
