@@ -1,0 +1,49 @@
+---
+aspect: SIDECHAIN
+status: draft
+---
+# Sidechain
+
+## S-SIDECHAIN-1: Detection and threshold behavior
+
+### Purpose
+
+This specification defines how the sidechain controls audio gain.
+
+### Requirements
+
+#### REQ-SIDECHAIN-1: Feedback detection
+
+The sidechain MUST derive its programme signal from the audio output. Verify with [REQ-SIDECHAIN-1](../test-matrix.md#sidechain).
+
+#### REQ-SIDECHAIN-2: Full-wave detection
+
+The detector MUST respond to both polarities of its sidechain signal. Verify with [REQ-SIDECHAIN-2](../test-matrix.md#sidechain).
+
+#### REQ-SIDECHAIN-3: AcThreshold point
+
+`AcThreshold` MUST set the input level that produces 10 dB of GR. Verify with [REQ-SIDECHAIN-3](../test-matrix.md#sidechain).
+
+#### REQ-SIDECHAIN-4: DcThreshold point
+
+`DcThreshold` MUST set the input level that produces 3 dB of GR. Verify with [REQ-SIDECHAIN-4](../test-matrix.md#sidechain).
+
+#### REQ-SIDECHAIN-5: No below-threshold attenuation
+
+Below the configured `DcThreshold` point, GR MUST remain below 0.5 dB. Verify with [REQ-SIDECHAIN-5](../test-matrix.md#sidechain).
+
+#### REQ-SIDECHAIN-6: Feedback-loop overshoot
+
+At 48 kHz and 2× oversampling, peak overshoot after a +10 dB step MUST remain within 1 dB of steady-state output. Verify with [REQ-SIDECHAIN-6](../test-matrix.md#sidechain).
+
+#### REQ-SIDECHAIN-7: Compression ratio range
+
+The compressor MUST support ratios from 1:1 through 1:20 above its limiting point. Verify with [REQ-SIDECHAIN-7](../test-matrix.md#sidechain).
+
+### Status
+
+Draft. The points derive from the manual. Detector and CV measurements use definitions in [Calibration](Calibration.md), `S-CALIBRATION-1`.
+
+## S-SIDECHAIN-2: Unresolved hardware detail
+
+The location of `DcThreshold`, sidechain bandwidth, and maximum CV scale remain unconfirmed. See the [stepwise plan](../AnalysisReport.md#7-stepwise-plan).

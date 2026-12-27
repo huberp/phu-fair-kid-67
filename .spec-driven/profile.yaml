@@ -1,0 +1,3 @@
+project_id: FAIRKID
+test_definition: '^\s*TEST_CASE\s*\(\s*"(?P<case>[^"]+)'
+code_definition: '^\s*(?:(?:class|struct)\s+(?P<type>[A-Za-z_]\w*)|(?!(?:return|if|for|while|switch|else|catch|do|using|typedef|new|delete|throw)\b)(?:[\w:<>,*&~]+\s+)+[*&]*(?P<fn>[A-Za-z_~][\w:~]*)\s*\()'

@@ -1,12 +1,13 @@
-# Fairchild 670 model — Analysis Report (v3, revised against the original manual)
+# Fairchild 670 model — Analysis Report (v4, adds performance / fidelity trade-off)
 
-Analysis only — no code changed. v2 corrected errors in v1 that were raised in the PR #66 review, plus further errors found on re-verification. v3 adds facts from the full original manual and corrects v2 where the manual contradicts it (see §0, R11–R14, and §2.4).
+Analysis only — no code changed. v2 corrected errors in v1 that were raised in the PR #66 review, plus further errors found on re-verification. v3 adds facts from the full original manual and corrects v2 where the manual contradicts it (see §0, R11–R14, and §2.4). v4 adds a measured CPU profile and a quality-versus-performance analysis: which parts of the circuit must be modelled faithfully and which can be simplified (§9).
 
 **Evidence base**
 - Code: this repo @ `main`, plus `phu-audio-lib` @ `7ac4ae0` (what `GIT_TAG main` resolved to).
 - Build/tests: DSP-only build, `ctest` (187 tests).
 - Calibration runs: `phu_calibrate --measure-transfer` for the 5 reference states, compared with `calibration/reference/Transfere-Curve-N.csv`.
 - Harnesses: throw-away per-stage harnesses (gain vs level; GR vs CV).
+- Micro-benchmarks (v4): throw-away harness linked against the DSP-only Release build (`-O3`). It times `Fairchild670Core::processStereo` and each tube stage at 192 kHz (48 kHz × 4) on an AMD EPYC 9V74, single thread. Absolute numbers are host-specific; the ratios between stages are what matter.
 - Hardware references:
   - the schematic redraw (`docs/CircuitSchematics_1_2.png`, `_2_2.png`);
   - the **original "Fairchild 670 Limiter" manual** (14 pages, scanned page images, supplied by the maintainer; not committed). Cited as "Manual p.N".
@@ -63,6 +64,11 @@ Analysis only — no code changed. v2 corrected errors in v1 that were raised in
    - The repo adds DC as a constant CV, so it reduces gain at every level. Measured at −10.8 dBm: Curve 2 state gives **6.8 dB** of gain reduction, Curve 4 state 5.3 dB, while the references show about 0.6 dB and about 2.5 dB.
 6. **The timing table is partly wrong against the manual [V]:** attack in positions 3–5 should be 0.4 ms, and the P5/P6 fast-release branches should be 2 s / 0.3 s (§2.4).
 7. **Settings 1–5 on the UI** are a small feature, but they are only meaningful after the structural fixes. A provisional version is possible earlier. The manual defines them as knob positions, which gives a principled preset table (§2.4).
+8. **CPU cost is high, and most of it buys no audible fidelity [V].**
+   - The core costs about **3.5 µs per stereo sample** at the oversampled rate. That is about 17 % of one core at 1×, about 67 % at 4×, and more than one core at 8×.
+   - Breakdown: **47 %** goes to the three tube stages in the sidechain, whose internal physics is not heard. **19 %** goes to the 12AU7 preamp, which does not exist in the hardware. Only **34 %** goes to the 6386 stage that actually shapes the audio.
+   - The "Draft" quality setting saves nothing.
+   - The structural fixes (Steps 3–4) remove the non-existent stages and replace the sidechain tube chain with a filter plus a static curve. Together with a looser solver tolerance, this should make the model about **3–4× cheaper** while making it more faithful (§9).
 
 ---
 
@@ -267,6 +273,7 @@ The real 670 clips at +27 dBm and stays under 1 % distortion up to +18 dBm out w
 5. Fix or delete `calibration-sweep.yml`.
 6. Correct the timing table to the manual (§2.4): 0.4 ms attack in P3–P5; P5 fast branch 2 s; P6 branches 0.3 s / 10 s / 25 s. This is a self-contained change and is independent of the re-architecture.
 7. Commit the manual (or a high-resolution scan of p.14) to `docs/reference/` so later work can cite it.
+8. Lower the Newton–Raphson tolerance from 1e-9 to 1e-6. The float output is bit-identical in the benchmark and the cost drops by about 19 % (§9.1). Either make "Draft" do something real or remove it (§9.1).
 
 **Step 1 – Ground truth (design, no code)**
 1. Confirm against the schematic redraw (the manual's p.14 is too low-resolution):
@@ -287,18 +294,18 @@ The real 670 clips at +27 dBm and stays under 1 % distortion up to +18 dBm out w
    - attack and release per §2.4.
 
 **Step 3 – Forward path**
-1. Remove the 12AU7 preamp and the interstage transformer.
+1. Remove the 12AU7 preamp and the interstage transformer. This also removes about 19 % of the CPU cost (§9.1).
 2. Model T101 → 6386 push-pull → T102 with a correct level map.
 3. Inject CV common-mode, and model a shared cathode network and transformer load.
 4. Refit 6386 Koren parameters so the CV scale matches about 38 V ⇒ −10 dB.
 
 **Step 4 – CV amplifier (feedback)**
 1. Take the input from the T102 output.
-2. Model the R115 threshold attenuator and 3 push-pull stages with real gain (12AX7 → 12BH7 → 6973), then T104.
+2. Model the R115 threshold attenuator and 3 push-pull stages with real gain (12AX7 → 12BH7 → 6973), then T104. Build this first as a full tube-level **reference** model. Ship a behavioural equivalent (band-pass filter + static gain/ceiling curve) that is validated against the reference (§9.3, §9.4).
 3. Model the diode bridge and an RC timing network from the S102 values (the lib MNA elements are available).
 4. Model R117 DC THRESHOLD at the location found in Step 1 as a threshold/delay control, replacing the additive `+ DC` CV (C10).
 5. Delete `sidechainAmplifierGain`, the soft-knee and Vf unless physically justified.
-6. Note that feedback requires a one-sample delay or a solver.
+6. Note that feedback requires a one-sample delay or a solver. Run the loop at the oversampled rate (§9.2).
 
 **Step 5 – Calibration**
 1. Normalise the CSVs (one format, sorted, cleaned, with weights).
@@ -317,8 +324,92 @@ The real 670 clips at +27 dBm and stays under 1 % distortion up to +18 dBm out w
 1. Execute §6.
 2. Consolidate into one calibration doc and one architecture/traceability doc, reflecting the Step 1 topology.
 
+**Step 8 – Performance (after Step 5)**
+1. Profile again on the new topology.
+2. Only if the 6386 stage is still too expensive: replace its solve with a precomputed table (§9.4), keeping the tube model as the reference in tests.
+3. Add a CPU regression benchmark (ns per sample, per stage) to CI or as a manual tool.
+
 ## 8. Risks
 - Steps 3–4 are a re-architecture. Feedback CV changes stability and latency behaviour, and some work belongs in `phu-audio-lib`, which needs coordinated PRs.
+- Behavioural sidechain and table substitutions (§9) are only as good as the reference they are validated against. They must be regenerated or re-checked whenever tube parameters or the calibration change.
 - The schematic is a redraw and component values may differ by unit, so Step 1 confirmation matters. The manual's own schematic page is not legible enough to cross-check values.
 - The manual's curve legend gives qualitative knob positions ("slightly CW"), so the locked knob table still carries a few free values per curve.
 - The reference curves are hand-digitised, so ±0.5 dB acceptance may be at the limit of data accuracy.
+
+---
+
+## 9. Performance: what must be faithful, what can be simplified
+
+Guiding rule: spend CPU only where it changes what is heard **and** where the reference data can tell the difference. The reference curves are hand-digitised to about ±0.5–1 dB (§3.5) and the manual's graphs to about ±1 dB. Modelling detail below that resolution cannot be validated.
+
+### 9.1 Where the CPU goes today [V]
+
+Each tube stage is a `VariableMuStage`: a 2-unknown Newton–Raphson solve in double precision (lib `VariableMuStage.cpp:184–228`). Every iteration evaluates the Koren triode model, which calls `exp`, `log1p`, `pow` and `sqrt` (lib `TriodeKoren.cpp:63–156`). Per channel and per **oversampled** sample, the core runs **6 solves**: 1 for the 12AU7 preamp, 3 for the sidechain (12AX7, 12AX7, 12BH7) and 2 for the 6386 push-pull (one per side, `VariableMuPushPullStage.cpp:61–62`). All of them sit inside the oversampler (`OversamplingChain.cpp:54–68`).
+
+Measured at 192 kHz, 1 kHz sine, per channel:
+
+| Stage | ns / sample | Share | In hardware? | Heard directly? |
+|---|---|---|---|---|
+| 12AU7 preamp | 270–330 | ≈ 19 % | **No** (C4) | Yes, wrongly |
+| Sidechain 12AX7 → 12AX7 → 12BH7 | 730–830 | ≈ 47 % | Partly (wrong stages, no 6973) | No, only via the CV |
+| 6386 push-pull (2 solves) | 420–640 | ≈ 34 % | Yes | **Yes** |
+| Transformers, detector, timing, link | — | < 5 % | Yes | Yes |
+
+- Whole core, stereo: **≈ 3.4–3.5 µs per oversampled sample**. That is about 17 % of one core at 1×, about 67 % at 4×, and over 100 % at 8×. The 8× option (`PluginProcessor.cpp:41–42`) is not real-time on this host.
+- A solve converges in about 3 iterations, each costing about 95 ns.
+- **"Draft" quality is ineffective.** It only lowers the iteration cap from 20 to 8 (`Fairchild670Core.cpp:115–137`), and the cap is never reached at tolerance 1e-9. Draft and High measured the same.
+- **A fixed iteration count is not an option.** `NRPolicy::solve` restores the previous state when it does not converge (lib `NR.h:154–160`). With a cap of 1–3 and no tolerance, the output is wrong (0 dB error relative to the reference). In Draft, any sample that fails to converge within 8 iterations is silently replaced by the previous sample's state.
+- Solver tolerance, measured against a tolerance of 1e-12:
+
+| Tolerance | Cost vs 1e-9 | Output error |
+|---|---|---|
+| 1e-9 (current) | 100 % | — |
+| 1e-6 | ≈ 81 % | bit-identical in float |
+| 1e-4 | ≈ 66 % | −53 dB (≈ 0.2 %) |
+| 1e-3 | ≈ 56 % | −52 dB |
+
+  A tolerance of 1e-6 is a free saving (Step 0.8). A tolerance of about 1e-4 is a candidate for a *real* Draft mode.
+
+### 9.2 Must be modelled faithfully (they define the sound)
+
+| Part | Why it matters to the sound | Required fidelity | Conf. |
+|---|---|---|---|
+| **6386 variable-mu stage** (T101 → 6386 ×4 → T102) | Every audible sample passes through it. Its gain-vs-CV law *is* the compression law. In a feedback limiter that law sets the knee and ratio. Its curvature also sets the harmonic content (the "colour"). | Real tube solve, or a validated table (§9.4). The CV scale (about 38 V ⇒ −10 dB, C3) and remote-cutoff shape must be right. Oversample this stage. | V |
+| **Push-pull structure with common-mode CV** | Push-pull cancels even harmonics and CV feedthrough; the BALANCE trim (R105) nulls the residue. The leftover imbalance gives the 670's characteristic low-order harmonics and gain-change thump on fast attack. | A shared cathode node (a 3-unknown solve instead of 2 × 2), or 2 solves plus a calibrated imbalance/feedthrough term. The two parallel sections per side are identical, so model them as one solve with scaled current (no extra cost). | M |
+| **Feedback topology** (sidechain from T102, C1) | Produces the asymptotically flattening transfer curve and the 1:1 to 1:20 ratio range (Manual p.4). Structural, not a detail. | Exact topology. A one-sample loop delay is acceptable at ≥ 2× oversampling: 5.2 µs at 192 kHz is 2.6 % of the 0.2 ms attack. At 1× the delay is 21 µs, about 10 % of the attack, and can cause measurable attack overshoot. Test this (§7 Step 2). | V |
+| **CV amplifier: gain, ceiling and bandwidth** | The *gain* sets where limiting starts. The *ceiling* (the 6973/T104 output limit, about 38 V) sets the maximum gain reduction and the plateau. The *bandwidth* (T103/T104 and coupling capacitors) decides how strongly bass and treble drive gain reduction, i.e. bass pumping. | Behaviour only: frequency response, small-signal gain and a soft saturation curve. Its harmonic distortion is **not** heard, because it is rectified and smoothed. | M |
+| **Rectifier + S102 timing network** | Attack and the programme-dependent multi-branch release (§2.4) are much of the 670's sound. | Full-wave rectification and the real RC values per position (C7). Cheap: < 1 % of the cost. | V |
+| **AC/DC threshold mechanism** (C10) | Sets the knee shape and the 3 dB / 10 dB limiting points (Manual p.8). | The mechanism located in §7 Step 1, not the additive `+ DC` CV. Cheap. | V/M |
+| **T101/T102 level map and mild saturation** | Sets the operating point of the 6386 (whether +10 dBm drives it gently or hard), clipping at +27 dBm, and the 40 Hz–15 kHz response. | Correct ratios. One gentle LF-dependent saturation, not a stack of tanh stages. Already cheap. | V |
+
+### 9.3 Can be simplified (low audible impact, or not validatable)
+
+| Part | Simplification | Saving | Risk |
+|---|---|---|---|
+| 12AU7 preamp, interstage transformer | **Delete.** They do not exist in the hardware (C4). | ≈ 19 % | None. This improves fidelity. |
+| Sidechain tube cascade (today 3 solves; in hardware 12AX7 → 12BH7 → 6973 → T104) | Replace with **band-pass (biquads) → static gain/ceiling curve → full-wave rectifier → S102 timing**. Keep the full tube cascade only as an offline reference model. | ≈ 45 % | Low, if validated against the reference model across level and frequency (§9.4). |
+| Diode bridge | Use `abs()` or a smooth abs. Its Vf is negligible against tens of volts of CV (C6). Remove the 0.8 V Vf and the soft knee unless calibration needs them. | small | None |
+| Stereo link / lat-vert matrix (S301, R111) | Algebraic CV mixing; no circuit solve. Already the case. | — | None |
+| Meter, ZERO (R142), input/output pads | Pure gains or display maths. | — | None |
+| Cathode bypass capacitor | Already a companion model inside the 6386 solve, so free. Only fix the per-block reset (R7). | — | None |
+| Unity normalisation / 10 Hz DC blocker per stage | Keep one DC blocker at the output instead of one per stage, and use real stage gains. | small | None |
+| Solver tolerance | 1e-9 → 1e-6 (Step 0.8). | ≈ 19 % of what remains | None measured |
+
+**Expected result [M]:** after the Step 3–4 re-architecture, about 2 solves per channel remain (the 6386 stage) plus cheap filters. At tolerance 1e-6 that is about **0.8–1.0 µs per stereo oversampled sample**, about **3.5–4× cheaper than today**, with better fidelity. A shared-cathode 3-unknown solve would add about 30–50 % to the 6386 cost. That is affordable inside this budget and it is the right place to spend CPU.
+
+### 9.4 Lookup tables and an offline generator
+
+A helper program that builds tables offline from the full tube models is a sound idea, with these constraints:
+
+1. **A table can only replace the memoryless part of a circuit.** Split each block into linear dynamics (filters, capacitors, transformers) and a static nonlinearity; only the static part goes into a table. Check the split by confirming that the extracted curve is the same at several test frequencies.
+2. **Sidechain: prefer a parametric curve to a table.** A curve such as `ceiling · tanh(gain · x / ceiling)` with an optional knee costs about the same as a table. Its 2–3 parameters can be fitted directly in the Step 5 global calibration. A table baked from tube models also bakes in their uncertainty: community Koren fits, no 6973 model, unconfirmed T104 ratio. Use the generator to **derive the shape and the initial parameter values**, then let calibration adjust a few scalars.
+3. **6386 stage: a table is the bigger win, but only later.** It is the remaining hot spot after Steps 3–4. A 2-D table indexed by input level and CV, interpolated bilinearly or with cubics, could replace the Newton solve. But the cathode bypass capacitor gives the stage memory, so either the cathode node stays an explicit state or the table must include it as a third input. Do this only after Step 5 has fixed the CV scale (C3); otherwise the table bakes in the error. This is §7 Step 8.
+4. **Generator mechanics:**
+   - Add it as a second executable in `tools/CMakeLists.txt` next to `phu_calibrate`, reusing the phu-audio-lib models.
+   - Have it output a C++ header containing a `constexpr` array and a comment recording the source parameters and lib commit.
+   - Commit both the generator and the generated header, so a plugin build never depends on running the tool.
+   - Add a test that compares the table-based stage with the full model (for example, |ΔGR| < 0.1 dB and THD within a stated tolerance over the operating range). The test fails when either side drifts.
+
+### 9.5 Oversampling policy
+- The 6386 stage is the only strong harmonic generator left after Steps 3–4. It, the transformers and the feedback loop should run at the oversampled rate. Once the sidechain is a filter plus a curve it costs almost nothing, so keeping it inside the oversampled loop is cheaper than splitting rates, and it keeps the loop delay short.
+- The default oversampling is **1×** (`PluginProcessor.cpp:41–42`). That aliases the 6386 harmonics and gives the longest loop delay. After the speed-up, consider making 2× the default.
