@@ -21,6 +21,9 @@ target_compile_definitions(phu_calibrate PRIVATE _USE_MATH_DEFINES)
 # Link to PhuFairchildModels instead of hardcoding paths
 target_link_libraries(phu_calibrate PRIVATE PhuFairchildModels)
 
+add_executable(phu_measure_baseline measure_baseline.cpp)
+target_link_libraries(phu_measure_baseline PRIVATE PhuFairchildModels)
+
 # Install rule for the calibration tool
 install(TARGETS phu_calibrate
     RUNTIME DESTINATION bin

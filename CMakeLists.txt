@@ -43,17 +43,17 @@ endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(PhuDependencies)
+set(PHU_AUDIO_LIB_REVISION 7ac4ae0f4acb7ba84c516f66d5ea5508d5fd1e91)
 if(BUILD_PLUGIN)
     phu_fetch_juce(TAG 8.0.15)
-    phu_fetch_audio_lib(TAG main)
+    phu_fetch_audio_lib(TAG ${PHU_AUDIO_LIB_REVISION})
 else()
     # phu-audio-lib's root project also defines the JUCE-dependent targets (PhuGLUtils),
     # so the DSP-only build adds only its analog/ subdirectory (PhuAnalogLib).
     FetchContent_Declare(
         phu-audio-lib
         GIT_REPOSITORY https://github.com/huberp/phu-audio-lib.git
-        GIT_TAG        main
-        GIT_SHALLOW    ON
+        GIT_TAG        ${PHU_AUDIO_LIB_REVISION}
         SOURCE_DIR     ${CMAKE_CURRENT_SOURCE_DIR}/phu-audio-lib
         SOURCE_SUBDIR  analog
     )

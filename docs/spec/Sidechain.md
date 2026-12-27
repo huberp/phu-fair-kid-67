@@ -30,7 +30,7 @@ The detector MUST respond to both polarities of its sidechain signal. Verify wit
 
 #### REQ-SIDECHAIN-5: No below-threshold attenuation
 
-Below the configured `DcThreshold` point, GR MUST remain below 0.5 dB. Verify with [REQ-SIDECHAIN-5](../test-matrix.md#sidechain).
+At input levels at least 10 dB below the measured `DcThreshold` point, steady-state GR MUST remain below 0.5 dB. Verify with [REQ-SIDECHAIN-5](../test-matrix.md#sidechain).
 
 #### REQ-SIDECHAIN-6: Feedback-loop overshoot
 
@@ -43,6 +43,8 @@ The compressor MUST support ratios from 1:1 through 1:20 above its limiting poin
 ### Status
 
 Draft. The points derive from the manual. Detector and CV measurements use definitions in [Calibration](Calibration.md), `S-CALIBRATION-1`.
+
+The 10 dB margin for `REQ-SIDECHAIN-5` is a provisional test boundary, not a hardware measurement. It keeps this check clear of the knee around the 3 dB GR point.
 
 ## S-SIDECHAIN-2: Unresolved hardware detail
 
