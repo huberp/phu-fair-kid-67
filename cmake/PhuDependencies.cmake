@@ -14,7 +14,7 @@
 include_guard(GLOBAL)
 include(FetchContent)
 
-macro(_phu_fetch_dependency NAME DEFAULT_REPO DEFAULT_TAG EXCLUDE)
+macro(_phu_fetch_dependency NAME DEFAULT_REPO DEFAULT_TAG EXCLUDE SHALLOW)
     unset(ARG_TAG)
     unset(ARG_REPOSITORY)
     unset(ARG_SOURCE_DIR)
@@ -39,7 +39,7 @@ macro(_phu_fetch_dependency NAME DEFAULT_REPO DEFAULT_TAG EXCLUDE)
         ${NAME}
         GIT_REPOSITORY ${ARG_REPOSITORY}
         GIT_TAG        ${ARG_TAG}
-        GIT_SHALLOW    ON
+        GIT_SHALLOW    ${SHALLOW}
         SOURCE_DIR     ${ARG_SOURCE_DIR}
         ${_extra}
     )
@@ -47,9 +47,9 @@ macro(_phu_fetch_dependency NAME DEFAULT_REPO DEFAULT_TAG EXCLUDE)
 endmacro()
 
 macro(phu_fetch_juce)
-    _phu_fetch_dependency(JUCE "https://github.com/juce-framework/JUCE.git" "8.0.15" FALSE ${ARGN})
+    _phu_fetch_dependency(JUCE "https://github.com/juce-framework/JUCE.git" "8.0.15" FALSE ON ${ARGN})
 endmacro()
 
 macro(phu_fetch_audio_lib)
-    _phu_fetch_dependency(phu-audio-lib "https://github.com/huberp/phu-audio-lib.git" "main" TRUE ${ARGN})
+    _phu_fetch_dependency(phu-audio-lib "https://github.com/huberp/phu-audio-lib.git" "main" TRUE OFF ${ARGN})
 endmacro()

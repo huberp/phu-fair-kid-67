@@ -23,7 +23,7 @@ This matrix maps specification requirements to verification procedures. The list
 | `REQ-SIDECHAIN-2` in [Sidechain.md](spec/Sidechain.md) | `FullWaveDetectorTest` | Planned |
 | `REQ-SIDECHAIN-3` in [Sidechain.md](spec/Sidechain.md) | `AcThresholdPointTest` | Planned |
 | `REQ-SIDECHAIN-4` in [Sidechain.md](spec/Sidechain.md) | `DcThresholdPointTest` | Planned |
-| `REQ-SIDECHAIN-5` in [Sidechain.md](spec/Sidechain.md) | `BelowThresholdGainTest` | Planned |
+| `REQ-SIDECHAIN-5` in [Sidechain.md](spec/Sidechain.md) | `BelowThresholdGainTest`: locate the 3 dB GR point with a settled 1 kHz tone. Compare output with and without limiting at the same input level, 10 dB below that point. | Planned |
 | `REQ-SIDECHAIN-6` in [Sidechain.md](spec/Sidechain.md) | `FeedbackOvershootTest` | Planned |
 | `REQ-SIDECHAIN-7` in [Sidechain.md](spec/Sidechain.md) | `CompressionRatioRangeTest` | Planned |
 

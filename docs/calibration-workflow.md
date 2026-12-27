@@ -4,6 +4,8 @@ This document explains how to build the standalone calibration tool, run
 timing and transfer measurements, and generate plots — all without opening
 a DAW.
 
+For before/after measurements of the current DSP, use the [measurement baseline](measurement-baseline.md).
+
 ---
 
 ## 1. Build the calibration tool
