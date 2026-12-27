@@ -24,6 +24,9 @@ target_link_libraries(phu_calibrate PRIVATE PhuFairchildModels)
 add_executable(phu_measure_baseline measure_baseline.cpp)
 target_link_libraries(phu_measure_baseline PRIVATE PhuFairchildModels)
 
+add_executable(phu_calibrate_feedback calibrate_feedback.cpp)
+target_link_libraries(phu_calibrate_feedback PRIVATE PhuFairchildModels)
+
 # Install rule for the calibration tool
 install(TARGETS phu_calibrate
     RUNTIME DESTINATION bin

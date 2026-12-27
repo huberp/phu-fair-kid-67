@@ -1,0 +1,166 @@
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_floating_point.hpp>
+
+#include "DSP/Models/Fairchild/FeedbackCalibration.h"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace {
+
+using Catch::Matchers::WithinAbs;
+using Models::FairchildFeedbackPath;
+using Models::FairchildForwardPath;
+using Models::feedbackCalibration;
+using Models::feedbackPresets;
+using Models::Sidechain::TimingPosition;
+
+constexpr int rate = 96000;
+constexpr int period = rate / 1000;
+
+float sine(int sample, double levelDbm)
+{
+    const double phase = 2.0 * std::numbers::pi * (sample % period) / period;
+    return static_cast<float>(std::pow(10.0, (levelDbm - 19.2) / 20.0) * std::sin(phase));
+}
+
+double settledGainReduction(double inputDbm, Models::ThresholdPositions positions)
+{
+    FairchildFeedbackPath wet;
+    FairchildForwardPath dry;
+    REQUIRE(wet.prepare(rate, positions, feedbackCalibration));
+    REQUIRE(dry.prepare(rate, -7.0));
+    double wetPower = 0.0, dryPower = 0.0;
+    for (int i = 0; i < rate + rate / 20; ++i) {
+        const float x = sine(i, inputDbm);
+        const auto withCv = wet.processSample(x);
+        const auto withoutCv = dry.processSample(x, 0.0);
+        if (!withCv || !withoutCv)
+            FAIL("solve failed at " << inputDbm << " dBm, sample " << i);
+        if (i >= rate) {
+            wetPower += static_cast<double>(*withCv) * *withCv;
+            dryPower += static_cast<double>(*withoutCv) * *withoutCv;
+        }
+    }
+    return 10.0 * std::log10(dryPower / wetPower);
+}
+
+double findGrPoint(Models::ThresholdPositions positions, double targetGr)
+{
+    double low = -12.0, high = 25.0;
+    REQUIRE(settledGainReduction(low, positions) < targetGr);
+    REQUIRE(settledGainReduction(high, positions) > targetGr);
+    for (int i = 0; i < 12; ++i) {
+        const double mid = (low + high) / 2.0;
+        if (settledGainReduction(mid, positions) < targetGr)
+            low = mid;
+        else
+            high = mid;
+    }
+    return (low + high) / 2.0;
+}
+
+} // namespace
+
+// tests: REQ-SIDECHAIN-1, D-FAIRKID-3, D-FAIRKID-4
+TEST_CASE("SidechainFeedbackTapTest: T102 drives detection one sample later", "[feedback]")
+{
+    FairchildFeedbackPath attenuated, unattenuated;
+    const auto factory = feedbackPresets[2];
+    REQUIRE(attenuated.prepare(rate, factory, feedbackCalibration, TimingPosition::P1, -60.0));
+    REQUIRE(unattenuated.prepare(rate, factory, feedbackCalibration, TimingPosition::P1, 0.0));
+
+    REQUIRE(unattenuated.processSample(2.0f).has_value());
+    REQUIRE(unattenuated.cvVolts() == 0.0);
+    REQUIRE(unattenuated.processSample(0.0f).has_value());
+    REQUIRE(unattenuated.cvVolts() > 0.0);
+
+    for (int i = 0; i < 2 * period; ++i) {
+        REQUIRE(attenuated.processSample(sine(i, 16.0)).has_value());
+        REQUIRE(attenuated.cvVolts() == 0.0);
+    }
+}
+
+// tests: REQ-SIDECHAIN-2, D-FAIRKID-3
+TEST_CASE("FullWaveDetectorTest: opposite polarities drive equal CV", "[feedback]")
+{
+    FairchildFeedbackPath positive, negative;
+    REQUIRE(positive.prepare(rate, feedbackPresets[2], feedbackCalibration));
+    REQUIRE(negative.prepare(rate, feedbackPresets[2], feedbackCalibration));
+    double maxCv = 0.0;
+    for (int i = 0; i < 10 * period; ++i) {
+        const auto x = sine(i, 16.0);
+        const auto p = positive.processSample(x);
+        const auto n = negative.processSample(-x);
+        if (!p || !n)
+            FAIL("feedback did not converge");
+        REQUIRE_THAT(positive.cvVolts(), WithinAbs(negative.cvVolts(), 1e-4));
+        maxCv = std::max(maxCv, positive.cvVolts());
+    }
+    REQUIRE(maxCv > 10.0);
+}
+
+// tests: REQ-SIDECHAIN-3, D-FAIRKID-3
+TEST_CASE("AcThresholdPointTest: the AC knob moves the observed 10 dB point", "[feedback]")
+{
+    const auto factory = feedbackPresets[2];
+    const auto fullAc = findGrPoint(factory, 10.0);
+    const auto backedOff = findGrPoint({0.8, factory.dc}, 10.0);
+    CAPTURE(fullAc, backedOff);
+    REQUIRE(backedOff > fullAc + 1.0);
+    REQUIRE_THAT(settledGainReduction(fullAc, factory), WithinAbs(10.0, 0.02));
+}
+
+// tests: REQ-SIDECHAIN-4, D-FAIRKID-16
+TEST_CASE("DcThresholdPointTest: the DC knob moves the observed 3 dB point", "[feedback]")
+{
+    const auto factory = feedbackPresets[2];
+    const auto knee = findGrPoint(factory, 3.0);
+    const auto earlier = findGrPoint(feedbackPresets[3], 3.0);
+    CAPTURE(knee, earlier);
+    REQUIRE(earlier < knee - 1.0);
+    REQUIRE_THAT(settledGainReduction(knee, factory), WithinAbs(3.0, 0.02));
+}
+
+// tests: REQ-SIDECHAIN-5, D-FAIRKID-3
+TEST_CASE("BelowThresholdGainTest: limiting presets pass tones 10 dB below the DC point", "[feedback]")
+{
+    for (std::size_t i = 1; i < feedbackPresets.size(); ++i) {
+        const auto positions = feedbackPresets[i];
+        const auto threshold = findGrPoint(positions, 3.0);
+        CAPTURE(i, threshold);
+        REQUIRE(settledGainReduction(threshold - 10.0, positions) < 0.5);
+    }
+}
+
+// tests: D-FAIRKID-3
+TEST_CASE("Feedback with AC off ignores DC bias and follows the forward path", "[feedback]")
+{
+    FairchildForwardPath forward;
+    FairchildFeedbackPath feedback;
+    REQUIRE(forward.prepare(rate, -7.0));
+    REQUIRE(feedback.prepare(rate, {0.0, 1.0}, feedbackCalibration));
+    for (int i = 0; i < 3 * period; ++i) {
+        const auto input = sine(i, 18.0);
+        const auto ref = forward.processSample(input, 0.0);
+        REQUIRE(ref.has_value());
+        REQUIRE(feedback.processSample(input) == ref);
+        REQUIRE(feedback.cvVolts() == 0.0);
+    }
+}
+
+// tests: D-FAIRKID-5
+TEST_CASE("Fixed timing change preserves a charged envelope", "[feedback]")
+{
+    FairchildFeedbackPath path;
+    REQUIRE(path.prepare(rate, feedbackPresets[2], feedbackCalibration, TimingPosition::P1));
+    for (int i = 0; i < 10 * period; ++i)
+        REQUIRE(path.processSample(sine(i, 16.0)).has_value());
+    const auto charged = path.cvVolts();
+    REQUIRE(charged > 10.0);
+    REQUIRE(path.setTimingPosition(TimingPosition::P4));
+    REQUIRE(path.cvVolts() == charged);
+    REQUIRE_FALSE(path.setTimingPosition(TimingPosition::P5));
+    REQUIRE(path.cvVolts() == charged);
+}

@@ -2,6 +2,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include "src/DSP/Models/Fairchild/FairchildForwardPath.h"
+#include "tools/ToneSpectrum.h"
 
 #include <algorithm>
 #include <cmath>
@@ -17,19 +18,6 @@ constexpr int rate = 96000;
 constexpr int captureSize = rate / 10;
 constexpr double dbmAtFullScale = 19.2;
 constexpr double tau = 2.0 * std::numbers::pi;
-
-double binPower(const std::vector<float>& samples, int frequency)
-{
-    const double coefficient = 2.0 * std::cos(tau * frequency / rate);
-    double last = 0.0;
-    double previous = 0.0;
-    for (const auto x : samples) {
-        const double next = x + coefficient * last - previous;
-        previous = last;
-        last = next;
-    }
-    return last * last + previous * previous - coefficient * last * previous;
-}
 
 std::vector<float> capture(double inputDbm, int frequency = 1000, double cv = 0.0,
                            double trimDb = 0.0, int settle = rate)
@@ -53,18 +41,13 @@ std::vector<float> capture(double inputDbm, int frequency = 1000, double cv = 0.
 
 double fundamentalDbm(const std::vector<float>& samples, int frequency = 1000)
 {
-    const double peak = 2.0 * std::sqrt(binPower(samples, frequency)) / samples.size();
+    const double peak = 2.0 * std::sqrt(Measurements::binPower(samples, rate, frequency)) / samples.size();
     return dbmAtFullScale + 20.0 * std::log10(peak);
 }
 
 double thdPlusNoisePercent(const std::vector<float>& samples)
 {
-    double residualPower = 0.0;
-    for (int frequency = 20; frequency <= 20000; frequency += rate / captureSize) {
-        if (frequency != 1000)
-            residualPower += binPower(samples, frequency);
-    }
-    return 100.0 * std::sqrt(residualPower / binPower(samples, 1000));
+    return Measurements::thdPlusNoisePercent(samples, rate);
 }
 
 // Find the stimulus that meets the requested level. Final measurements below
