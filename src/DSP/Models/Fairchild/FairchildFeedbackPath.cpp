@@ -73,17 +73,21 @@ bool FairchildFeedbackPath::setTimingPosition(Sidechain::TimingPosition position
     return true;
 }
 
-std::optional<float> FairchildFeedbackPath::processSample(float input) noexcept
+std::optional<float> FairchildFeedbackPath::processSample(float input, FeedbackSampleTrace* trace) noexcept
 {
     if (!prepared_ || !std::isfinite(input))
         return std::nullopt;
-    if (bypass_)
+    if (bypass_) {
+        if (trace)
+            *trace = {};
         return audio_.processSample(input, 0.0);
+    }
 
     // T102's preceding sample drives the band-limited full-wave detector.
     hpState_ += hpStep_ * (delayedOutput_ - hpState_);
     lpState_ += lpStep_ * (delayedOutput_ - hpState_ - lpState_);
-    const double magnitude = std::abs(lpState_) * inverseAsymptote_;
+    const double rectified = std::abs(lpState_);
+    const double magnitude = rectified * inverseAsymptote_;
     const double over = magnitude - onset_;
     double target = 0.0;
     if (over > 0.0) {
@@ -92,6 +96,8 @@ std::optional<float> FairchildFeedbackPath::processSample(float input) noexcept
         target = rise >= maxCv_ * headroom ? maxCv_ : rise / headroom;
     }
     cv_ += (target > cv_ ? attack_ : release_) * (target - cv_);
+    if (trace)
+        *trace = {delayedOutput_, rectified, target, cv_};
 
     const auto output = audio_.processSample(input, cv_);
     if (output)

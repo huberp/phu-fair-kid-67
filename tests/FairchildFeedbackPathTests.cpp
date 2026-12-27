@@ -71,10 +71,19 @@ TEST_CASE("SidechainFeedbackTapTest: T102 drives detection one sample later", "[
     REQUIRE(attenuated.prepare(rate, factory, feedbackCalibration, TimingPosition::P1, -60.0));
     REQUIRE(unattenuated.prepare(rate, factory, feedbackCalibration, TimingPosition::P1, 0.0));
 
-    REQUIRE(unattenuated.processSample(2.0f).has_value());
+    Models::FeedbackSampleTrace trace{};
+    const auto first = unattenuated.processSample(2.0f, &trace);
+    REQUIRE(first.has_value());
+    REQUIRE(trace.t102Tap == 0.0f);
+    REQUIRE(trace.rectified == 0.0);
+    REQUIRE(trace.targetCv == 0.0);
     REQUIRE(unattenuated.cvVolts() == 0.0);
-    REQUIRE(unattenuated.processSample(0.0f).has_value());
-    REQUIRE(unattenuated.cvVolts() > 0.0);
+    REQUIRE(unattenuated.processSample(0.0f, &trace).has_value());
+    REQUIRE(trace.t102Tap == *first);
+    REQUIRE(trace.rectified > 0.0);
+    REQUIRE(trace.appliedCv == unattenuated.cvVolts());
+    REQUIRE(trace.appliedCv > 0.0);
+    REQUIRE(trace.appliedCv < trace.targetCv);
 
     for (int i = 0; i < 2 * period; ++i) {
         REQUIRE(attenuated.processSample(sine(i, 16.0)).has_value());

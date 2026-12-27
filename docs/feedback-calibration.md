@@ -129,7 +129,47 @@ The estimator passes its synthetic sub-cycle validation, but attack remains
 outside ±10% of its nominal value. Every timing position exceeds the 1 dB
 overshoot limit by a wide margin under this defined phase sweep. The one-sample solver remains unchanged per
 [D-FAIRKID-4](design/Sidechain.md#d-fairkid-4-one-sample-feedback-delay).
-Separate detector and envelope behavior from the effect of the sample delay
-before deciding whether a more expensive solver is warranted. Resolve the
-transient behavior before plugin integration. Positions 5/6 still need
-programme-dependent release criteria.
+Resolve the transient behavior before plugin integration. Positions 5/6 still
+need programme-dependent release criteria.
+
+### Why the first peak escapes
+
+```bash
+./build/tools/phu_calibrate_feedback overshoot-diagnostic > build/overshoot-peaks.csv
+./build/tools/phu_calibrate_feedback overshoot-trace > build/overshoot-trace.csv
+```
+
+The diagnostic repeats the same 32-phase step at four internal rates without
+changing the input levels, calibration, nominal filter frequencies, or attack
+and release time constants. It reports the zero-crossing and worst-phase runs
+at each rate. The trace includes the first millisecond of input, T102 output
+and delayed tap, rectified detector level, demanded CV, applied CV, and a
+forward-path replay that holds CV at its pre-step value. The replay uses the
+same input and applied-CV history before the step; it is a diagnostic control,
+not an alternate processing mode.
+
+| Internal rate | One-sample delay | Worst-phase overshoot across positions 1–4 |
+|---:|---:|---:|
+| 96 kHz | 10.42 µs | 7.55–8.27 dB |
+| 192 kHz | 5.21 µs | 7.67–8.19 dB |
+| 384 kHz | 2.60 µs | 7.55–8.05 dB |
+| 768 kHz | 1.30 µs | 7.34–8.31 dB |
+
+At 96 kHz the worst step lands at 78.75°, near the tone crest. Multiplying the
+tone amplitude there makes an immediate input jump even though the oscillator
+phase is continuous. The detector demand hits its 78 V ceiling 20.83 µs after
+the step. When T102 peaks at 31.25 µs, the envelope has only moved from about
+8.5 V to 15.9 V in positions 1/2 or 12.3 V in positions 3/4. At that same
+sample, the live loop has reduced the peak by only 1.46 dB (positions 1/2) or
+0.75 dB (3/4) relative to the frozen-CV replay. A zero-crossing step gives the
+loop more time before the crest and produces 1.71–2.65 dB of overshoot.
+
+The first crest escapes because it reaches T102 before the applied CV has
+charged enough, not because the detector demands too little CV at the peak.
+Reducing the delay eightfold still leaves roughly the same worst peak. This
+rate comparison also changes discretization and the sampled settled peak; it
+is not a pure delay experiment or a hardware reference. It does not justify
+adding a more expensive solver to meet the 1 dB gate. Before retuning, compare
+the T102 peak and timing-capacitor charging trace against a bench unit or a
+verified CV amplifier, rectifier, and timing circuit. This also tests whether
+the draft 1 dB requirement is realistic for a step near the tone crest.

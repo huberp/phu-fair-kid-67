@@ -28,6 +28,13 @@ struct FeedbackParameters {
     double releaseCvScale;
 };
 
+struct FeedbackSampleTrace {
+    float t102Tap;
+    double rectified;
+    double targetCv;
+    double appliedCv;
+};
+
 /// Offline one-channel reference. Thresholds act on programme level; the
 /// normalized AC zero position disables limiting regardless of DC position.
 // implements: REQ-SIDECHAIN-1, REQ-SIDECHAIN-2, D-FAIRKID-3, D-FAIRKID-4, D-FAIRKID-16
@@ -39,7 +46,7 @@ public:
                                Sidechain::TimingPosition position = Sidechain::TimingPosition::P1,
                                double inputTrimDb = -7.0) noexcept;
     [[nodiscard]] bool setTimingPosition(Sidechain::TimingPosition position) noexcept;
-    [[nodiscard]] std::optional<float> processSample(float input) noexcept;
+    [[nodiscard]] std::optional<float> processSample(float input, FeedbackSampleTrace* trace = nullptr) noexcept;
     [[nodiscard]] double cvVolts() const noexcept { return cv_; }
 
 private:

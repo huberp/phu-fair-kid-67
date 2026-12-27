@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -314,6 +315,125 @@ void measureDynamics()
     }
 }
 
+struct OvershootSample {
+    float input;
+    float output;
+    float frozenOutput;
+    Models::FeedbackSampleTrace feedback;
+};
+
+struct OvershootRun {
+    double phaseDegrees;
+    double initialCv;
+    double steadyPeak = 0.0;
+    int peakSample = 0;
+    OvershootSample peak{};
+    std::vector<OvershootSample> firstMillisecond;
+
+    double overshootDb() const
+    {
+        return 20.0 * std::log10(std::abs(peak.output) / steadyPeak);
+    }
+};
+
+// tests: REQ-SIDECHAIN-6, D-FAIRKID-4 (offline diagnostic, not host conformance)
+OvershootRun traceOvershoot(int sampleRate, Models::Sidechain::TimingPosition position,
+                            double endDbm, std::size_t phaseIndex)
+{
+    Models::FairchildFeedbackPath path;
+    Models::FairchildForwardPath frozen;
+    if (!path.prepare(sampleRate, Models::feedbackPresets[2], Models::feedbackCalibration, position) ||
+        !frozen.prepare(sampleRate, -7.0))
+        throw std::runtime_error("could not prepare overshoot diagnostic");
+
+    const int samplesPerCycle = sampleRate / 1000;
+    const double phase = 2.0 * std::numbers::pi * phaseIndex / phaseCount;
+    const auto sine = [&](int n) { return std::sin(phase + 2.0 * std::numbers::pi * n / samplesPerCycle); };
+
+    const double startDbm = endDbm - 10.0;
+    const double startPeak = peakAt(startDbm);
+    const double endPeak = peakAt(endDbm);
+    for (int n = 0; n < sampleRate / 10; ++n) {
+        const auto x = static_cast<float>(startPeak * sine(n));
+        (void)sampleOrThrow(path.processSample(x), startDbm);
+        (void)sampleOrThrow(frozen.processSample(x, path.cvVolts()), startDbm);
+    }
+
+    OvershootRun run{360.0 * phaseIndex / phaseCount, path.cvVolts(), 0.0, 0, {}, {}};
+    run.firstMillisecond.reserve(samplesPerCycle);
+    const int captureSamples = sampleRate / 20;
+    for (int n = 0; n < captureSamples; ++n) {
+        OvershootSample sample{};
+        sample.input = static_cast<float>(endPeak * sine(n));
+        sample.output = static_cast<float>(sampleOrThrow(path.processSample(sample.input, &sample.feedback), endDbm));
+        if (n < samplesPerCycle)
+            run.firstMillisecond.push_back(sample);
+        if (std::abs(sample.output) > std::abs(run.peak.output)) {
+            run.peak = sample;
+            run.peakSample = n;
+        }
+        if (n >= captureSamples - sampleRate / 100)
+            run.steadyPeak = std::max(run.steadyPeak, std::abs(static_cast<double>(sample.output)));
+    }
+    // Replay the same input and audio-path history, but hold the CV at its pre-step value.
+    for (int n = 0; n <= std::max(samplesPerCycle - 1, run.peakSample); ++n) {
+        const auto x = static_cast<float>(endPeak * sine(n));
+        const auto out = static_cast<float>(sampleOrThrow(frozen.processSample(x, run.initialCv), endDbm));
+        if (n < samplesPerCycle)
+            run.firstMillisecond[n].frozenOutput = out;
+        if (n == run.peakSample)
+            run.peak.frozenOutput = out;
+    }
+    if (!(run.steadyPeak > 0.0))
+        throw std::runtime_error("invalid settled output peak in overshoot diagnostic");
+    return run;
+}
+
+void diagnoseOvershoot(bool trace)
+{
+    const double endDbm = findLevel(-10.0, 25.0, 10.0, [](double x) {
+        return gainReduction(x, Models::feedbackPresets[2]);
+    });
+    if (trace)
+        std::cout << "rate_hz,position,phase_deg,time_us,input,t102_out,t102_delayed,"
+                     "rectified,target_cv_v,applied_cv_v,frozen_cv_out\n";
+    else
+        std::cout << "rate_hz,position,phase_deg,overshoot_db,peak_time_us,initial_cv_v,"
+                     "peak_target_cv_v,peak_applied_cv_v,peak_out,frozen_cv_out,steady_peak\n";
+    for (int sampleRate : {rate, 2 * rate, 4 * rate, 8 * rate}) {
+        for (int i = 0; i < 4; ++i) {
+            const auto position = static_cast<Models::Sidechain::TimingPosition>(i);
+            auto zero = traceOvershoot(sampleRate, position, endDbm, 0);
+            auto worst = zero;
+            for (std::size_t p = 1; p < phaseCount; ++p) {
+                auto run = traceOvershoot(sampleRate, position, endDbm, p);
+                if (run.overshootDb() > worst.overshootDb())
+                    worst = std::move(run);
+            }
+            for (const auto* run : {&zero, &worst}) {
+                if (run == &worst && worst.phaseDegrees == 0.0)
+                    continue;
+                const auto prefix = [&] { std::cout << sampleRate << ',' << i + 1 << ',' << run->phaseDegrees << ','; };
+                if (trace) {
+                    for (std::size_t n = 0; n < run->firstMillisecond.size(); ++n) {
+                        const auto& s = run->firstMillisecond[n];
+                        prefix();
+                        std::cout << 1e6 * n / sampleRate << ',' << s.input << ',' << s.output << ','
+                                  << s.feedback.t102Tap << ',' << s.feedback.rectified << ','
+                                  << s.feedback.targetCv << ',' << s.feedback.appliedCv << ',' << s.frozenOutput << '\n';
+                    }
+                } else {
+                    const auto& peak = run->peak;
+                    prefix();
+                    std::cout << run->overshootDb() << ',' << 1e6 * run->peakSample / sampleRate << ','
+                              << run->initialCv << ',' << peak.feedback.targetCv << ',' << peak.feedback.appliedCv << ','
+                              << peak.output << ',' << peak.frozenOutput << ',' << run->steadyPeak << '\n';
+                }
+            }
+        }
+    }
+}
+
 } // namespace
 
 // implements: REQ-CALIBRATION-2, D-FAIRKID-12
@@ -334,8 +454,11 @@ int main(int argc, char** argv)
             measureLimitedDistortion();
         else if (mode == "dynamics")
             measureDynamics();
+        else if (mode == "overshoot-diagnostic" || mode == "overshoot-trace")
+            diagnoseOvershoot(mode == "overshoot-trace");
         else
-            throw std::invalid_argument("usage: phu_calibrate_feedback curves|gain-grid|operating-points|distortion|dynamics");
+            throw std::invalid_argument("usage: phu_calibrate_feedback curves|gain-grid|operating-points|"
+                                        "distortion|dynamics|overshoot-diagnostic|overshoot-trace");
         if (!std::cout.flush())
             throw std::runtime_error("could not write measurement output");
     } catch (const std::exception& error) {
