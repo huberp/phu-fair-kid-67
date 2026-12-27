@@ -30,7 +30,7 @@ After migration and save, the plugin MUST reload the migrated state without chan
 
 ### Migration mappings
 
-The migration maps legacy Linked Average to `Linked` mode. It maps the legacy second Mid/Side selector to `LatVert`. It accepts changed sound when parameter meanings change.
+The migration maps legacy Linked Average to `Linked` mode. It maps the legacy second Mid/Side selector to `LatVert`. For each channel, it preserves the normalized 0–1 travel fraction of the legacy 0–10 `thresholdLeft` or `thresholdRight` value when setting `AcThreshold`. It applies the same conversion from legacy `dcBiasLeft` or `dcBiasRight` values to `DcThreshold`. This preserves relative control travel, not the old sound, because DC changes from additive CV to a threshold control.
 
 ### Status
 

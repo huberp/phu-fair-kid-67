@@ -13,4 +13,4 @@ The specification is the source of truth for required behavior. The specificatio
 | PERFORMANCE | [Performance](Performance.md) | `S-PERFORMANCE-1`, `S-PERFORMANCE-2` |
 | STATE | [State](State.md) | `S-STATE-1` |
 
-The [Glossary](Glossary.md) defines domain terms. The [Test Matrix](../test-matrix.md) maps each requirement to a planned verification.
+The [Glossary](Glossary.md) defines domain terms. The [Test Matrix](../test-matrix.md) maps each requirement to a planned verification. The [Design Index](../design/Design-Index.md) links architectural decisions to these specifications.
