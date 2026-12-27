@@ -6,14 +6,14 @@ This matrix maps specification requirements to verification procedures. The list
 
 | Requirement | Verification procedure | Status |
 |---|---|---|
-| `REQ-AUDIOPATH-1` in [AudioPath.md](spec/AudioPath.md) | `AudioUnityTransferTest` | Planned |
-| `REQ-AUDIOPATH-2` in [AudioPath.md](spec/AudioPath.md) | `AudioAmplifierGainTest` | Planned |
-| `REQ-AUDIOPATH-3` in [AudioPath.md](spec/AudioPath.md) | `AudioFrequencyResponseTest` | Planned |
-| `REQ-AUDIOPATH-4` in [AudioPath.md](spec/AudioPath.md) | `AudioUncompressedDistortionTest` | Planned |
-| `REQ-AUDIOPATH-5` in [AudioPath.md](spec/AudioPath.md) | `AudioLimitedDistortionTest` | Planned |
-| `REQ-AUDIOPATH-6` in [AudioPath.md](spec/AudioPath.md) | `BalanceFeedthroughNullTest` | Planned |
-| `REQ-AUDIOPATH-7` in [AudioPath.md](spec/AudioPath.md) | `NoiseInjectionAbsenceTest` | Planned |
-| `REQ-AUDIOPATH-8` in [AudioPath.md](spec/AudioPath.md) | `AudioClippingLevelTest` | Planned |
+| `REQ-AUDIOPATH-1` in [AudioPath.md](spec/AudioPath.md) | `AudioUnityTransferTest` | Offline forward path |
+| `REQ-AUDIOPATH-2` in [AudioPath.md](spec/AudioPath.md) | `AudioAmplifierGainTest` | Offline forward path |
+| `REQ-AUDIOPATH-3` in [AudioPath.md](spec/AudioPath.md) | `AudioFrequencyResponseTest` | Offline at zero CV; preset check planned |
+| `REQ-AUDIOPATH-4` in [AudioPath.md](spec/AudioPath.md) | `AudioUncompressedDistortionTest` | Offline forward path |
+| `REQ-AUDIOPATH-5` in [AudioPath.md](spec/AudioPath.md) | `AudioLimitedDistortionTest` | Offline with fixed CV; feedback check planned |
+| `REQ-AUDIOPATH-6` in [AudioPath.md](spec/AudioPath.md) | `BalanceFeedthroughNullTest` | Offline forward path |
+| `REQ-AUDIOPATH-7` in [AudioPath.md](spec/AudioPath.md) | `BalanceFeedthroughNullTest` also checks the output before the CV step at zero input. | Offline forward path |
+| `REQ-AUDIOPATH-8` in [AudioPath.md](spec/AudioPath.md) | `AudioHeadroomTest` verifies +27 dBm output, not clipping onset. | Clipping criterion open |
 
 ## Sidechain
 
