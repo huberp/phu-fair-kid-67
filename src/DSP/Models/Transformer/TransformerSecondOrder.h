@@ -20,6 +20,9 @@ struct TransformerSecondOrderConfig : Analog::Models::TransformerLinearConfig
     /// Increasing Q above ~0.7071 introduces a gentle peak just before the HF
     /// rolloff corner — the "air" resonance characteristic of real transformers.
     float lpfQ = 0.7071f;
+
+    /// Disable when the circuit supplies its own nonlinear behavior.
+    bool saturationEnabled = true;
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

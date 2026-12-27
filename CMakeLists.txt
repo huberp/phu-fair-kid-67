@@ -68,6 +68,7 @@ include(cmake/compiler_flags.cmake)
 # =============================================================================
 add_library(PhuFairchildModels STATIC
     src/DSP/Models/Fairchild/Fairchild670Core.cpp
+    src/DSP/Models/Fairchild/FairchildForwardPath.cpp
     src/DSP/Models/Fairchild/VariableMuPushPullStage.cpp
     src/DSP/Models/Transformer/TransformerSecondOrder.cpp
     src/DSP/Models/Sidechain/TimingNetwork.cpp

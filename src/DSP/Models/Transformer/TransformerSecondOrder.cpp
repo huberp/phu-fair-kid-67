@@ -132,6 +132,8 @@ float TransformerSecondOrder::processSample(float sample) noexcept
     lpfY2_ = lpfY1_; lpfY1_ = lpfOut;
 
     // 3. Saturator — same memoryless tanh as TransformerLinear.
+    if (!cfg_.saturationEnabled)
+        return lpfOut;
     const float drive = std::max(1.0f, cfg_.drive);
     return saturate(lpfOut, drive);
 }

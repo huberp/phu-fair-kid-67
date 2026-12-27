@@ -35,7 +35,7 @@ function(add_phu_test TEST_NAME SOURCE_FILE)
     # Link appropriate libraries based on test requirements
     if(TEST_NAME MATCHES "phu_dsp|phu_circuit|phu_nr_policy|phu_triode_koren|phu_tube_stage|phu_transformer_linear|phu_transformer_coupling")
         target_link_libraries(${TEST_NAME}_tests PRIVATE Catch2::Catch2WithMain PhuAnalogLib)
-    elseif(TEST_NAME MATCHES "phu_detector|phu_variable_mu_push_pull|phu_soft_rectifier|phu_transformer_second_order|phu_fairchild670core|phu_timing_conformance|phu_transfer_curve|phu_transfer_family_conformance")
+    elseif(TEST_NAME MATCHES "phu_detector|phu_variable_mu_push_pull|phu_soft_rectifier|phu_transformer_second_order|phu_fairchild670core|phu_timing_conformance|phu_transfer_curve|phu_transfer_family_conformance|phu_forward_audio_path")
         target_link_libraries(${TEST_NAME}_tests PRIVATE Catch2::Catch2WithMain PhuFairchildModels)
     elseif(TEST_NAME MATCHES "phu_variable_mu")
         target_link_libraries(${TEST_NAME}_tests PRIVATE Catch2::Catch2WithMain PhuAnalogLib)
@@ -69,6 +69,7 @@ add_phu_test(phu_transformer_second_order TransformerSecondOrderTests.cpp)
 
 # ---- Fairchild core tests (include new .cpp files) ----
 add_phu_test(phu_fairchild670core Fairchild670CoreTests.cpp)
+add_phu_test(phu_forward_audio_path FairchildForwardPathTests.cpp)
 
 # ---- Transformer Tests ----
 add_phu_test(phu_transformer_linear TransformerLinearTests.cpp)
