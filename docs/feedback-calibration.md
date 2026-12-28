@@ -126,11 +126,14 @@ positions.
 | 4 | 1.654 dB | 10.006 dB | 0.140 ms | 0.4 ms | 8.26 dB | 78.75° | 5,015 ms | 5,000 ms |
 
 The estimator passes its synthetic sub-cycle validation, but attack remains
-outside ±10% of its nominal value. Every timing position exceeds the 1 dB
-overshoot limit by a wide margin under this defined phase sweep. The one-sample solver remains unchanged per
+outside ±10% of its nominal value. Every timing position exceeds the
+provisional 1 dB overshoot target under this phase sweep. The
+`FeedbackOvershootCharacterizationTest` records the current 7.55 dB (P1) and
+8.27 dB (P3) worst-phase values within ±0.3 dB, so changes are deliberate; it
+does not claim conformance. The one-sample solver remains unchanged per
 [D-FAIRKID-4](design/Sidechain.md#d-fairkid-4-one-sample-feedback-delay).
-Resolve the transient behavior before plugin integration. Positions 5/6 still
-need programme-dependent release criteria.
+Resolve attack before plugin integration. Positions 5/6 still need
+programme-dependent release criteria.
 
 ### Why the first peak escapes
 
@@ -173,3 +176,72 @@ adding a more expensive solver to meet the 1 dB gate. Before retuning, compare
 the T102 peak and timing-capacitor charging trace against a bench unit or a
 verified CV amplifier, rectifier, and timing circuit. This also tests whether
 the draft 1 dB requirement is realistic for a step near the tone crest.
+
+## Circuit reference
+
+No measured 670 or verified circuit model is available. The offline
+[ngspice reference](../calibration/circuit/sidechain_reference.cir) tests
+whether a plausible physical detector would behave differently. It requires
+ngspice (tested with ngspice-42) and takes about 10 minutes with eight jobs:
+
+```bash
+sudo apt-get install ngspice
+python3 calibration/scripts/sidechain_circuit_reference.py \
+  --tool build/tools/phu_calibrate_feedback --jobs 8 > build/circuit-overshoot.csv
+```
+
+The [detector](../calibration/circuit/detector_circuit.inc) uses the
+schematic redraw's T104 secondary, R136 (3.9 kΩ) shunt, rectifier bridge,
+R137 (220 kΩ), C109 (0.1 µF), and one directly connected S102 capacitor
+(C113, 2 µF, or C111, 4 µF). The redraw does not fix the CV amplifier gain or
+ceiling, T104 source resistance, or R117's location. The reference reduces the
+amplifier to a linear gain with a sharp peak ceiling and adds a threshold bias
+before the bridge. For each source resistance, capacitor, and ceiling, it fits
+gain and bias so steady GR matches the behavioral model before and after the
+step (1.647 and 10 dB, within 0.05 dB). The audio stage is a memoryless lookup of the forward
+path's fixed-CV gain at each stimulus level, without transformer dynamics.
+The 20 ms fade-in at the start of each run prevents start-up transients from
+overcharging the slow release before the step.
+
+The [control](../calibration/circuit/detector_control.inc) replaces the
+circuit with the C++ behavioral detector, minus the one-sample delay, to check
+the harness. It reaches 1.65 dB GR before the step, 9.99 dB after, and
+8.22/8.28 dB worst-phase overshoot (P1/P3), compared with 7.55/8.27 dB in C++.
+
+Matching those operating points requires CV to rise from 8.5 to 38 V while
+T102 rises only 1.7 dB. A biased peak detector therefore needs about 88–100 V/V
+gain, 129–134 V bias, and a T104 swing near 170 V peak; a 200 V ceiling cannot
+fit. The fitted bias is a hypothesis for the steep knee, not evidence for
+R117's mechanism.
+
+| T104 source | Timing C | GR attack | Worst-phase overshoot | Zero-phase overshoot |
+|---:|---:|---:|---:|---:|
+| 25 Ω | 2 µF | 0.014–0.015 ms | 5.74–6.72 dB | 0.07 dB |
+| 25 Ω | 4 µF | 0.024–0.027 ms | 6.90–7.52 dB | 0.72–0.73 dB |
+| 50 Ω | 2 µF | 0.024–0.028 ms | 6.92–7.54 dB | 0.74 dB |
+| 50 Ω | 4 µF | 0.046–0.052 ms | 7.58–7.94 dB | 1.68–1.70 dB |
+| 100 Ω | 2 µF | 0.046–0.053 ms | 7.59–7.95 dB | 1.69–1.71 dB |
+| 100 Ω | 4 µF | 0.099–0.116 ms | 7.95–8.14 dB | 2.83–2.90 dB |
+| 200 Ω | 2 µF | 0.098–0.118 ms | 7.94–8.15 dB | 2.81–2.90 dB |
+| 200 Ω | 4 µF | 0.274–0.313 ms | 8.14–8.24 dB | 4.07–4.30 dB |
+| 400 Ω | 2 µF | 0.264–0.319 ms | 8.12–8.26 dB | 4.01–4.35 dB |
+| 400 Ω | 4 µF | 0.456–0.553 ms | 8.22–8.30 dB | 5.26–5.83 dB |
+
+Ranges span ceilings of 300, 600 and 1,000 V; higher ceilings give more
+charging current and less overshoot. Attack uses the phase-synchronous GR
+method from the [timing test](spec/Timing.md#s-timing-2-timing-test-workload).
+
+If CV cannot change before the first crest after the step, overshoot equals
+the GR difference at the final level: **8.35 dB**. No configuration exceeds
+that bound or reaches 1 dB at the worst phase. When a step lands on a crest,
+that crest reaches T102 before any causal feedback detector can respond.
+Configurations with 0.2–0.5 ms GR attack overshoot 8.12–8.30 dB at the worst
+phase and 4.0–5.8 dB at zero phase. Only detectors at least seven times faster
+than the manual's 0.2 ms attack stay below 1 dB, and only at zero phase.
+
+Within these assumptions, the 1 dB bound conflicts with the manual's attack
+times for this step definition. The behavioral model's 7.55–8.27 dB falls
+inside the circuit range. The evidence does not justify retuning the model or
+adding an implicit solver to reduce overshoot. It does not prove hardware
+behavior: unconfirmed amplifier dynamics, transformer bandwidth, and S102
+wiring can change the absolute values.

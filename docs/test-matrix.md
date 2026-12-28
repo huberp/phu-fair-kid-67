@@ -24,7 +24,7 @@ This matrix maps specification requirements to verification procedures. The list
 | `REQ-SIDECHAIN-3` in [Sidechain.md](spec/Sidechain.md) | `AcThresholdPointTest` | Offline knob response; plugin mapping pending |
 | `REQ-SIDECHAIN-4` in [Sidechain.md](spec/Sidechain.md) | `DcThresholdPointTest` | Offline knob response; no R117 equivalence claim |
 | `REQ-SIDECHAIN-5` in [Sidechain.md](spec/Sidechain.md) | `BelowThresholdGainTest`: compare output with and without limiting 10 dB below the 3 dB GR point. | Passes for four offline limiting presets |
-| `REQ-SIDECHAIN-6` in [Sidechain.md](spec/Sidechain.md) | `FeedbackOvershootTest`: 32-phase offline `dynamics` probe with [first-peak diagnostic](feedback-calibration.md#why-the-first-peak-escapes) | Fails offline (7.55–8.27 dB); host path not tested |
+| `REQ-SIDECHAIN-6` in [Sidechain.md](spec/Sidechain.md) | `FeedbackOvershootCharacterizationTest` guards the recorded 32-phase values; [first-peak diagnostic](feedback-calibration.md#why-the-first-peak-escapes) and [circuit reference](feedback-calibration.md#circuit-reference) | Provisional 1 dB target not met (7.55–8.27 dB offline); characterized, not gating; host path not tested |
 | `REQ-SIDECHAIN-7` in [Sidechain.md](spec/Sidechain.md) | `CompressionRatioRangeTest`: [offline `operating-points` probe](feedback-calibration.md#steady-state-behavior) measures the +20 to +25 dBm input slope | Range unverified; Curve 5 is non-monotonic in the measured interval |
 
 ## Timing

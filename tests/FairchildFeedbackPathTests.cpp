@@ -61,6 +61,36 @@ double findGrPoint(Models::ThresholdPositions positions, double targetGr)
     return (low + high) / 2.0;
 }
 
+// Worst ratio over 32 step phases of the first-50 ms peak to the final-10 ms peak.
+double worstPhaseOvershootDb(double endDbm, TimingPosition position)
+{
+    const double startPeak = std::pow(10.0, (endDbm - 10.0 - 19.2) / 20.0);
+    const double endPeak = std::pow(10.0, (endDbm - 19.2) / 20.0);
+    double worst = -1.0e9;
+    for (int p = 0; p < 32; ++p) {
+        FairchildFeedbackPath path;
+        REQUIRE(path.prepare(rate, feedbackPresets[2], feedbackCalibration, position));
+        const auto tone = [p](int n) {
+            return std::sin(2.0 * std::numbers::pi * (p / 32.0 + static_cast<double>(n) / period));
+        };
+        for (int n = 0; n < rate / 10; ++n) {
+            if (!path.processSample(static_cast<float>(startPeak * tone(n))))
+                FAIL("solve failed before the step, phase " << p << ", sample " << n);
+        }
+        double stepPeak = 0.0, steadyPeak = 0.0;
+        for (int n = 0; n < rate / 20; ++n) {
+            const auto out = path.processSample(static_cast<float>(endPeak * tone(n)));
+            if (!out)
+                FAIL("solve failed after the step, phase " << p << ", sample " << n);
+            stepPeak = std::max(stepPeak, std::abs(static_cast<double>(*out)));
+            if (n >= rate / 20 - rate / 100)
+                steadyPeak = std::max(steadyPeak, std::abs(static_cast<double>(*out)));
+        }
+        worst = std::max(worst, 20.0 * std::log10(stepPeak / steadyPeak));
+    }
+    return worst;
+}
+
 } // namespace
 
 // tests: REQ-SIDECHAIN-1, D-FAIRKID-3, D-FAIRKID-4
@@ -141,6 +171,19 @@ TEST_CASE("BelowThresholdGainTest: limiting presets pass tones 10 dB below the D
         CAPTURE(i, threshold);
         REQUIRE(settledGainReduction(threshold - 10.0, positions) < 0.5);
     }
+}
+
+// tests: REQ-SIDECHAIN-6, D-FAIRKID-4, D-FAIRKID-17
+// Characterization, not conformance: the 1 dB bound is provisional. Update the
+// recorded values deliberately, with docs/feedback-calibration.md.
+TEST_CASE("FeedbackOvershootCharacterizationTest: worst-phase step overshoot stays at its recorded value", "[feedback]")
+{
+    const auto endDbm = findGrPoint(feedbackPresets[2], 10.0);
+    const auto fast = worstPhaseOvershootDb(endDbm, TimingPosition::P1);
+    const auto slow = worstPhaseOvershootDb(endDbm, TimingPosition::P3);
+    CAPTURE(endDbm, fast, slow);
+    REQUIRE_THAT(fast, WithinAbs(7.55, 0.3));
+    REQUIRE_THAT(slow, WithinAbs(8.27, 0.3));
 }
 
 // tests: D-FAIRKID-3
