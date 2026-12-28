@@ -5,6 +5,8 @@ timing and transfer measurements, and generate plots — all without opening
 a DAW.
 
 For before/after measurements of the current DSP, use the [measurement baseline](measurement-baseline.md).
+For the experimental T102 feedback model, use [feedback calibration](feedback-calibration.md)
+instead. The `phu_calibrate` commands below still exercise the legacy core.
 
 ---
 

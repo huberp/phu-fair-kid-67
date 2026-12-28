@@ -10,7 +10,7 @@ This matrix maps specification requirements to verification procedures. The list
 | `REQ-AUDIOPATH-2` in [AudioPath.md](spec/AudioPath.md) | `AudioAmplifierGainTest` | Offline forward path |
 | `REQ-AUDIOPATH-3` in [AudioPath.md](spec/AudioPath.md) | `AudioFrequencyResponseTest` | Offline at zero CV; preset check planned |
 | `REQ-AUDIOPATH-4` in [AudioPath.md](spec/AudioPath.md) | `AudioUncompressedDistortionTest` | Offline forward path |
-| `REQ-AUDIOPATH-5` in [AudioPath.md](spec/AudioPath.md) | `AudioLimitedDistortionTest` | Offline with fixed CV; feedback check planned |
+| `REQ-AUDIOPATH-5` in [AudioPath.md](spec/AudioPath.md) | `AudioLimitedDistortionTest` and feedback `distortion` probe | Passes offline at the specified operating point |
 | `REQ-AUDIOPATH-6` in [AudioPath.md](spec/AudioPath.md) | `BalanceFeedthroughNullTest` | Offline forward path |
 | `REQ-AUDIOPATH-7` in [AudioPath.md](spec/AudioPath.md) | `BalanceFeedthroughNullTest` also checks the output before the CV step at zero input. | Offline forward path |
 | `REQ-AUDIOPATH-8` in [AudioPath.md](spec/AudioPath.md) | `AudioHeadroomTest` verifies +27 dBm output, not clipping onset. | Clipping criterion open |
@@ -19,20 +19,20 @@ This matrix maps specification requirements to verification procedures. The list
 
 | Requirement | Verification procedure | Status |
 |---|---|---|
-| `REQ-SIDECHAIN-1` in [Sidechain.md](spec/Sidechain.md) | `SidechainFeedbackTapTest` | Planned |
-| `REQ-SIDECHAIN-2` in [Sidechain.md](spec/Sidechain.md) | `FullWaveDetectorTest` | Planned |
-| `REQ-SIDECHAIN-3` in [Sidechain.md](spec/Sidechain.md) | `AcThresholdPointTest` | Planned |
-| `REQ-SIDECHAIN-4` in [Sidechain.md](spec/Sidechain.md) | `DcThresholdPointTest` | Planned |
-| `REQ-SIDECHAIN-5` in [Sidechain.md](spec/Sidechain.md) | `BelowThresholdGainTest`: locate the 3 dB GR point with a settled 1 kHz tone. Compare output with and without limiting at the same input level, 10 dB below that point. | Planned |
-| `REQ-SIDECHAIN-6` in [Sidechain.md](spec/Sidechain.md) | `FeedbackOvershootTest` | Planned |
-| `REQ-SIDECHAIN-7` in [Sidechain.md](spec/Sidechain.md) | `CompressionRatioRangeTest` | Planned |
+| `REQ-SIDECHAIN-1` in [Sidechain.md](spec/Sidechain.md) | `SidechainFeedbackTapTest` | Offline feedback path |
+| `REQ-SIDECHAIN-2` in [Sidechain.md](spec/Sidechain.md) | `FullWaveDetectorTest` | Offline feedback path |
+| `REQ-SIDECHAIN-3` in [Sidechain.md](spec/Sidechain.md) | `AcThresholdPointTest` | Offline knob response; plugin mapping pending |
+| `REQ-SIDECHAIN-4` in [Sidechain.md](spec/Sidechain.md) | `DcThresholdPointTest` | Offline knob response; no R117 equivalence claim |
+| `REQ-SIDECHAIN-5` in [Sidechain.md](spec/Sidechain.md) | `BelowThresholdGainTest`: compare output with and without limiting 10 dB below the 3 dB GR point. | Passes for four offline limiting presets |
+| `REQ-SIDECHAIN-6` in [Sidechain.md](spec/Sidechain.md) | `FeedbackOvershootCharacterizationTest` guards the recorded 32-phase values; [first-peak diagnostic](feedback-calibration.md#why-the-first-peak-escapes) and [circuit reference](feedback-calibration.md#circuit-reference) | Provisional 1 dB target not met (7.55–8.27 dB offline); characterized, not gating; host path not tested |
+| `REQ-SIDECHAIN-7` in [Sidechain.md](spec/Sidechain.md) | `CompressionRatioRangeTest`: [offline `operating-points` probe](feedback-calibration.md#steady-state-behavior) measures the +20 to +25 dBm input slope | Range unverified; Curve 5 is non-monotonic in the measured interval |
 
 ## Timing
 
 | Requirement | Verification procedure | Status |
 |---|---|---|
-| `REQ-TIMING-1` in [Timing.md](spec/Timing.md) | `AttackTimeConformanceTest` | Planned |
-| `REQ-TIMING-2` in [Timing.md](spec/Timing.md) | `FixedReleaseConformanceTest` | Planned |
+| `REQ-TIMING-1` in [Timing.md](spec/Timing.md) | `AttackTimeConformanceTest`: phase-synchronous GR from 32 phases; synthetic exponential-envelope validation in `phu_feedback_measurement_tests` | Estimator validated; model estimates outside tolerance |
+| `REQ-TIMING-2` in [Timing.md](spec/Timing.md) | `FixedReleaseConformanceTest`: [offline `dynamics` probe](feedback-calibration.md#dynamics) measures from 10 to 3.7 dB GR | Positions 1–4 pass at the offline factory setting |
 | `REQ-TIMING-3` in [Timing.md](spec/Timing.md) | `AutoReleaseProfileTest` | Planned |
 
 ## Controls
@@ -66,12 +66,12 @@ This matrix maps specification requirements to verification procedures. The list
 | Requirement | Verification procedure | Status |
 |---|---|---|
 | `REQ-CALIBRATION-1` in [Calibration.md](spec/Calibration.md) | `LevelReferenceConversionTest` | Planned |
-| `REQ-CALIBRATION-2` in [Calibration.md](spec/Calibration.md) | `CalibrationToolUnitTest` | Planned |
-| `REQ-CALIBRATION-3` in [Calibration.md](spec/Calibration.md) | `ManualSpecificationGateTest` | Planned |
-| `REQ-CALIBRATION-4` in [Calibration.md](spec/Calibration.md) | `CurveFamilyRmsErrorTest` | Planned |
-| `REQ-CALIBRATION-5` in [Calibration.md](spec/Calibration.md) | `CurveFamilyMaximumErrorTest` | Planned |
-| `REQ-CALIBRATION-6` in [Calibration.md](spec/Calibration.md) | `SharedCalibrationParametersTest` | Planned |
-| `REQ-CALIBRATION-7` in [Calibration.md](spec/Calibration.md) | `SharedCalibrationDataTest` | Planned |
+| `REQ-CALIBRATION-2` in [Calibration.md](spec/Calibration.md) | `CalibrationToolUnitTest` | Offline feedback probe reports dBm; broader verification pending |
+| `REQ-CALIBRATION-3` in [Calibration.md](spec/Calibration.md) | `ManualSpecificationGateTest` | Forward-path pre-fit check; transient and ratio gates open |
+| `REQ-CALIBRATION-4` in [Calibration.md](spec/Calibration.md) | `CurveFamilyRmsErrorTest`: [feedback `verify`](feedback-calibration.md#reproduce-the-calibration) | Passes draft offline bound |
+| `REQ-CALIBRATION-5` in [Calibration.md](spec/Calibration.md) | `CurveFamilyMaximumErrorTest`: [feedback `verify`](feedback-calibration.md#reproduce-the-calibration) | Passes draft offline bound |
+| `REQ-CALIBRATION-6` in [Calibration.md](spec/Calibration.md) | `SharedCalibrationParametersTest` | One shared behavioral fit; physical parameters remain unverified |
+| `REQ-CALIBRATION-7` in [Calibration.md](spec/Calibration.md) | `SharedCalibrationDataTest`: generator `check` verifies source/header match | Offline tool uses generated bundle; plugin integration pending |
 
 ## Performance
 

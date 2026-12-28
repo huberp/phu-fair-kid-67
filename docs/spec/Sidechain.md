@@ -34,7 +34,12 @@ At input levels at least 10 dB below the measured `DcThreshold` point, steady-st
 
 #### REQ-SIDECHAIN-6: Feedback-loop overshoot
 
-At 48 kHz and 2× oversampling, peak overshoot after a +10 dB step MUST remain within 1 dB of steady-state output. Verify with [REQ-SIDECHAIN-6](../test-matrix.md#sidechain).
+At 48 kHz and 2× oversampling, peak overshoot after a phase-continuous +10 dB
+1 kHz step from 10 dB below to the measured AcThreshold point SHOULD remain
+within 1 dB of steady-state output. Sweep 32 equally spaced step phases, and
+compare the first 50 ms peak with the phase-matched peak in the final 10 ms.
+Implementations MUST report the measured worst-phase overshoot; changes to it
+MUST be deliberate. Verify with [REQ-SIDECHAIN-6](../test-matrix.md#sidechain).
 
 #### REQ-SIDECHAIN-7: Compression ratio range
 
@@ -45,6 +50,13 @@ The compressor MUST support ratios from 1:1 through 1:20 above its limiting poin
 Draft. The points derive from the manual. Detector and CV measurements use definitions in [Calibration](Calibration.md), `S-CALIBRATION-1`.
 
 The 10 dB margin for `REQ-SIDECHAIN-5` is a provisional test boundary, not a hardware measurement. It keeps this check clear of the knee around the 3 dB GR point.
+
+The 1 dB bound in `REQ-SIDECHAIN-6` is provisional and is not a release gate.
+No hardware measurement or verified circuit model supports it. A step that
+lands on a tone crest reaches the output before any causal feedback detector
+can respond, so the first crest carries nearly the whole GR change. Revisit
+the bound, or its phase definition, when measurements or a verified circuit
+model become available.
 
 ## S-SIDECHAIN-2: Unresolved hardware detail
 

@@ -22,6 +22,7 @@ The specifications own required behavior. These design documents assign architec
 | `D-FAIRKID-14` | Reproducible CPU benchmark | [Performance.md](Performance.md) | `REQ-PERFORMANCE-1`, `REQ-PERFORMANCE-2` |
 | `D-FAIRKID-15` | Versioned state migration | [State.md](State.md) | `REQ-STATE-1`–`REQ-STATE-4` |
 | `D-FAIRKID-16` | Behavioral DC threshold; R117 mechanism unresolved | [Sidechain.md](Sidechain.md) | `REQ-SIDECHAIN-4` |
+| `D-FAIRKID-17` | Offline circuit reference for detector transients | [Sidechain.md](Sidechain.md) | `REQ-SIDECHAIN-6` |
 
 ## Files
 

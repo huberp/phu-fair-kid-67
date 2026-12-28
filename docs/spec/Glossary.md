@@ -29,6 +29,7 @@
 | ReleaseProfile | Selection logic for the manual's automatic-release branches. | `D-FAIRKID-6` in [Timing.md](../design/Timing.md) |
 | ReleaseTime | Time for GR to fall from 10 dB to 3.7 dB. | `S-TIMING-1` in [Timing.md](Timing.md) |
 | RMS | Root mean square level measurement. | `S-CALIBRATION-1` in [Calibration.md](Calibration.md) |
+| SidechainCircuitReference | Offline ngspice model of the rectifier and timing network, used to judge detector transients. | `D-FAIRKID-17` in [Sidechain.md](../design/Sidechain.md) |
 | SidechainModel | Behavioral feedback detector and gain-control model. | `D-FAIRKID-3` in [Sidechain.md](../design/Sidechain.md) |
 | StateMigrator | Converter from versioned or legacy saved parameters to the current state schema. | `D-FAIRKID-15` in [State.md](../design/State.md) |
 | StereoRouter | Router for independent and linked stereo detector control. | `D-FAIRKID-9` in [Stereo.md](../design/Stereo.md) |

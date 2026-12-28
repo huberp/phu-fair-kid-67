@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "status": "provisional",
+  "presets": [[0, 0], [0.15, 1], [1, 0.5], [1, 0.85], [1, 0.15]],
+  "parameters": {
+    "asymptoteDbm": 11.804488,
+    "dcShiftDb": 10.000216,
+    "acShiftDb": 12.631306,
+    "dcCurvatureDb": 2.963228,
+    "kneeWidthDb": 23.14509,
+    "kneeExponent": 2.263006,
+    "acKneeInteraction": -0.39302,
+    "driveVolts": 49.615459,
+    "acDriveInteraction": -1.051919,
+    "maxCvVolts": 78,
+    "highpassHz": 30,
+    "lowpassHz": 18000,
+    "releaseCvScale": 1.32
+  }
+}
