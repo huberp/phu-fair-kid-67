@@ -186,7 +186,7 @@ ngspice (tested with ngspice-42) and takes about 10 minutes with eight jobs:
 
 ```bash
 sudo apt-get install ngspice
-python3 calibration/scripts/sidechain_circuit_reference.py \
+python calibration/scripts/sidechain_circuit_reference.py \
   --tool build/tools/phu_calibrate_feedback --jobs 8 > build/circuit-overshoot.csv
 ```
 
